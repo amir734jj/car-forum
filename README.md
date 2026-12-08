@@ -26,6 +26,10 @@ PostgreSQL, Dapper.AOT, ASP.NET Core Identity, and
 
 ## Run with Docker
 
+The Docker build uses .NET 11 Ubuntu Resolute images: the AOT SDK includes the
+native compiler toolchain, and the chiseled-extra runtime includes ICU and time
+zone data for globalization.
+
 ```powershell
 docker compose up --build
 ```
