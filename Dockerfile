@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS restore
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS restore
 WORKDIR /src
 COPY car-forum.slnx .
 COPY Shared/Shared.csproj Shared/
@@ -24,7 +24,7 @@ RUN dotnet publish UI/UI.csproj \
     -p:PublishAot=true \
     -o /out/api
 
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble AS final
+FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-noble-chiseled AS final
 WORKDIR /app
 COPY --from=build /out/api ./
 COPY --from=build /out/client/wwwroot ./wwwroot/
