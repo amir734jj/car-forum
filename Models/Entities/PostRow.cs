@@ -6,27 +6,27 @@ namespace Models.Entities;
 [Table("posts")]
 public sealed class PostRow : IEntity
 {
-    [Column("id")]
+    [Dapper.UseColumnAttribute, Column("id")]
     public Guid Id { get; set; }
-    [Column("make")]
+    [Dapper.UseColumnAttribute, Column("make")]
     public string Make { get; set; } = "";
-    [Column("model")]
+    [Dapper.UseColumnAttribute, Column("model")]
     public string Model { get; set; } = "";
-    [Column("year")]
+    [Dapper.UseColumnAttribute, Column("year")]
     public int Year { get; set; }
-    [Column("vin")]
+    [Dapper.UseColumnAttribute, Column("vin")]
     public string? Vin { get; set; }
-    [Column("title")]
+    [Dapper.UseColumnAttribute, Column("title")]
     public string Title { get; set; } = "";
-    [Column("body")]
+    [Dapper.UseColumnAttribute, Column("body")]
     public string Body { get; set; } = "";
-    [Column("photo_url")]
+    [Dapper.UseColumnAttribute, Column("photo_url")]
     public string? PhotoUrl { get; set; }
-    [Column("author_id")]
+    [Dapper.UseColumnAttribute, Column("author_id")]
     public Guid AuthorId { get; set; }
     [NotMapped]
     public string Author { get; set; } = "";
-    [Column("created_at")]
+    [Dapper.UseColumnAttribute, Column("created_at")]
     public DateTimeOffset CreatedAt { get; set; }
     [NotMapped]
     public int CommentCount { get; set; }

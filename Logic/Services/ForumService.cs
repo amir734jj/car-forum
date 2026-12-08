@@ -44,8 +44,8 @@ public sealed class ForumService(
         });
 
         await using var connection = connectionFactory.CreateConnection();
-        var ids = (await query.QueryAsync<Guid>(
-            connection, cancellationToken)).ToList();
+        var ids = (await connection.QueryAsync<Guid>(
+            query.Sql, query.ToDapperParameters(cancellationToken))).ToList();
         if (ids.Count == 0)
         {
             return [];
@@ -77,8 +77,8 @@ public sealed class ForumService(
             .Select(row => row.Id, row => row.Body, row => row.AuthorId, row => row.CreatedAt)
             .Where(row => row.PostId, WhereOperator.Equal, id)
             .OrderBy(row => row.CreatedAt));
-        var comments = (await commentsQuery.QueryAsync<CommentRow>(
-            connection, cancellationToken)).ToList();
+        var comments = (await connection.QueryAsync<CommentRow>(
+            commentsQuery.Sql, commentsQuery.ToDapperParameters(cancellationToken))).ToList();
         foreach (var comment in comments)
         {
             comment.Author = await GetDisplayNameAsync(
@@ -127,8 +127,8 @@ public sealed class ForumService(
             .Select([row => row.Id])
             .Where(row => row.Id, WhereOperator.Equal, postId)
             .Limit(1));
-        var exists = await existsQuery.QuerySingleOrDefaultAsync<Guid?>(
-            connection, cancellationToken);
+        var exists = await connection.QuerySingleOrDefaultAsync<Guid?>(
+            existsQuery.Sql, existsQuery.ToDapperParameters(cancellationToken));
         if (exists is null)
         {
             return null;
@@ -142,8 +142,8 @@ public sealed class ForumService(
             .Value(row => row.Body, request.Body.Trim())
             .Value(row => row.CreatedAt, DateTimeOffset.UtcNow)
             .Returning(row => row.Id, row => row.Body, row => row.AuthorId, row => row.CreatedAt));
-        var comment = await insert.QuerySingleAsync<CommentRow>(
-            connection, cancellationToken);
+        var comment = await connection.QuerySingleAsync<CommentRow>(
+            insert.Sql, insert.ToDapperParameters(cancellationToken));
         comment.Author = await GetDisplayNameAsync(
             connection, comment.AuthorId, cancellationToken);
         return new(comment.Id, comment.Body, comment.Author, comment.CreatedAt);
@@ -155,8 +155,8 @@ public sealed class ForumService(
         var query = pipeline.Build(builder => builder.CreateSelect<PostRow>()
             .SelectAll()
             .Where(row => row.Id, WhereOperator.Equal, id));
-        var row = await query.QuerySingleOrDefaultAsync<PostRow>(
-            connection, cancellationToken);
+        var row = await connection.QuerySingleOrDefaultAsync<PostRow>(
+            query.Sql, query.ToDapperParameters(cancellationToken));
         if (row is null)
         {
             return null;
@@ -167,8 +167,8 @@ public sealed class ForumService(
         var comments = pipeline.Build(builder => builder.CreateSelect<CommentRow>()
             .Select([comment => comment.Id])
             .Where(comment => comment.PostId, WhereOperator.Equal, row.Id));
-        row.CommentCount = (await comments.QueryAsync<Guid>(
-            connection, cancellationToken)).Count();
+        row.CommentCount = (await connection.QueryAsync<Guid>(
+            comments.Sql, comments.ToDapperParameters(cancellationToken))).Count();
         return Map(row);
     }
 
@@ -178,8 +178,8 @@ public sealed class ForumService(
         var query = pipeline.Build(builder => builder.CreateSelect<UserRow>()
             .Select([row => row.DisplayName])
             .Where(row => row.Id, WhereOperator.Equal, userId));
-        return await query.QuerySingleAsync<string>(
-            connection, cancellationToken);
+        return await connection.QuerySingleAsync<string>(
+            query.Sql, query.ToDapperParameters(cancellationToken));
     }
 
     private static PostResponse Map(PostRow row) =>

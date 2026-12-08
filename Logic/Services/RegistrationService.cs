@@ -54,8 +54,9 @@ public sealed class RegistrationService(
                         builder.CreateSelect<UserRow>()
                             .Select([row => row.Id]).Limit(1));
                     var firstUser =
-                        await firstUserQuery.QuerySingleOrDefaultAsync<Guid?>(
-                            connection, cancellationToken, transaction) is null;
+                        await connection.QuerySingleOrDefaultAsync<Guid?>(
+                            firstUserQuery.Sql, firstUserQuery.ToDapperParameters(cancellationToken),
+                            transaction) is null;
 
                     var insertUser = pipeline.Build(builder =>
                         builder.CreateInsert<UserRow>()

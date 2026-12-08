@@ -5,23 +5,23 @@ namespace Shared;
 /// <summary>Credentials used to register a new forum account.</summary>
 public sealed record RegisterRequest
 {
-    [Required, EmailAddress, MaxLength(256)]
+    [Required, EmailAddress, StringLength(256)]
     public required string Email { get; init; }
 
-    [Required, MinLength(8), MaxLength(100)]
+    [Required, StringLength(100, MinimumLength = 8)]
     public required string Password { get; init; }
 
-    [Required, MinLength(2), MaxLength(100)]
+    [Required, StringLength(100, MinimumLength = 2)]
     public required string DisplayName { get; init; }
 }
 
 /// <summary>Credentials used to sign in.</summary>
 public sealed record LoginRequest
 {
-    [Required, EmailAddress, MaxLength(256)]
+    [Required, EmailAddress, StringLength(256)]
     public required string Email { get; init; }
 
-    [Required, MaxLength(100)]
+    [Required, StringLength(100)]
     public required string Password { get; init; }
 }
 
@@ -40,19 +40,19 @@ public sealed record VehicleMakeResponse(int Id, string Name);
 /// <summary>Payload for creating a forum post about a car.</summary>
 public sealed record CreatePostRequest
 {
-    [Required, MaxLength(100)]
+    [Required, StringLength(100)]
     public required string Make { get; init; }
 
-    [Required, MaxLength(100)]
+    [Required, StringLength(100)]
     public required string Model { get; init; }
 
     [Range(1900, 2100)]
     public required int Year { get; init; }
 
-    [Required, MinLength(3), MaxLength(160)]
+    [Required, StringLength(160, MinimumLength = 3)]
     public required string Title { get; init; }
 
-    [Required, MinLength(3), MaxLength(10000)]
+    [Required, StringLength(10000, MinimumLength = 3)]
     public required string Body { get; init; }
 
     [StringLength(17, MinimumLength = 17)]
@@ -86,14 +86,14 @@ public sealed record CommentResponse(
 /// <summary>Payload for adding a comment.</summary>
 public sealed record CreateCommentRequest
 {
-    [Required, MinLength(1), MaxLength(3000)]
+    [Required, StringLength(3000, MinimumLength = 1)]
     public required string Body { get; init; }
 }
 
 /// <summary>Application-wide configuration persisted as key/value database rows.</summary>
 public sealed class GlobalConfig
 {
-    [MaxLength(500)]
+    [StringLength(500)]
     public string AutoDevApiKey { get; set; } = "";
 }
 

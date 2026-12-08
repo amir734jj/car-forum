@@ -6,27 +6,27 @@ namespace Models.Entities;
 [Table("asp_net_users")]
 public sealed class UserRow : IEntity
 {
-    [Column("id")]
+    [Dapper.UseColumnAttribute, Column("id")]
     public Guid Id { get; set; }
-    [Column("user_name")]
+    [Dapper.UseColumnAttribute, Column("user_name")]
     public string? UserName { get; set; }
-    [Column("normalized_user_name")]
+    [Dapper.UseColumnAttribute, Column("normalized_user_name")]
     public string? NormalizedUserName { get; set; }
-    [Column("email")]
+    [Dapper.UseColumnAttribute, Column("email")]
     public string? Email { get; set; }
-    [Column("normalized_email")]
+    [Dapper.UseColumnAttribute, Column("normalized_email")]
     public string? NormalizedEmail { get; set; }
-    [Column("email_confirmed")]
+    [Dapper.UseColumnAttribute, Column("email_confirmed")]
     public bool EmailConfirmed { get; set; }
-    [Column("password_hash")]
+    [Dapper.UseColumnAttribute, Column("password_hash")]
     public string? PasswordHash { get; set; }
-    [Column("security_stamp")]
+    [Dapper.UseColumnAttribute, Column("security_stamp")]
     public string? SecurityStamp { get; set; }
-    [Column("concurrency_stamp")]
+    [Dapper.UseColumnAttribute, Column("concurrency_stamp")]
     public string? ConcurrencyStamp { get; set; }
-    [Column("display_name")]
+    [Dapper.UseColumnAttribute, Column("display_name")]
     public string DisplayName { get; set; } = "";
-    [Column("created_at")]
+    [Dapper.UseColumnAttribute, Column("created_at")]
     public DateTimeOffset CreatedAt { get; set; }
 
     public ApplicationUser ToIdentityUser() => new()

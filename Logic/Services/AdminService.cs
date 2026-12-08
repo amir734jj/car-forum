@@ -38,8 +38,8 @@ public sealed class AdminService(
             .Select<AdminRoleRow>(role => role.RoleName)
             .OrderBy(user => user.CreatedAt));
 
-        var users = (await usersQuery.QueryAsync<AdminUserRow>(
-            connection, cancellationToken)).ToList();
+        var users = (await connection.QueryAsync<AdminUserRow>(
+            usersQuery.Sql, usersQuery.ToDapperParameters(cancellationToken))).ToList();
         var result = new List<AdminUserResponse>(users.Count);
         foreach (var user in users)
         {
@@ -66,8 +66,8 @@ public sealed class AdminService(
                         .Select([row => row.Id])
                         .Where(row => row.Id, WhereOperator.Equal, userId)
                         .Limit(1));
-                var exists = await existsQuery.QuerySingleOrDefaultAsync<Guid?>(
-                    connection, cancellationToken, transaction);
+                var exists = await connection.QuerySingleOrDefaultAsync<Guid?>(
+                    existsQuery.Sql, existsQuery.ToDapperParameters(cancellationToken), transaction);
                 if (exists is null)
                 {
                     return false;
@@ -97,7 +97,7 @@ public sealed class AdminService(
             cancellationToken);
     }
 
-    private sealed class AdminUserRow
+    internal sealed class AdminUserRow
     {
         public Guid Id { get; init; }
         public string? Email { get; init; }

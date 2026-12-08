@@ -6,16 +6,16 @@ namespace Models.Entities;
 [Table("comments")]
 public sealed class CommentRow : IEntity
 {
-    [Column("id")]
+    [Dapper.UseColumnAttribute, Column("id")]
     public Guid Id { get; set; }
-    [Column("body")]
+    [Dapper.UseColumnAttribute, Column("body")]
     public string Body { get; set; } = "";
-    [Column("post_id")]
+    [Dapper.UseColumnAttribute, Column("post_id")]
     public Guid PostId { get; set; }
-    [Column("author_id")]
+    [Dapper.UseColumnAttribute, Column("author_id")]
     public Guid AuthorId { get; set; }
     [NotMapped]
     public string Author { get; set; } = "";
-    [Column("created_at")]
+    [Dapper.UseColumnAttribute, Column("created_at")]
     public DateTimeOffset CreatedAt { get; set; }
 }

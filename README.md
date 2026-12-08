@@ -8,7 +8,7 @@ PostgreSQL, Dapper.AOT, ASP.NET Core Identity, and
 
 - `Api` exposes HTTP endpoints and composition only.
 - `Logic` contains application services and Identity stores.
-- `Data` owns Dapper execution extensions and PostgreSQL connection creation.
+- `Data` owns Dapper parameter binding, execution helpers, and PostgreSQL connection creation.
 - `Migrations` owns typed database schema creation and seed migrations.
 - `Models` contains all database entities and role constants.
 - `Shared` contains API/UI contracts.
@@ -64,5 +64,12 @@ The generated OpenAPI document is available at
 ## Native AOT
 
 The backend uses ASP.NET Core minimal APIs and is published with Native AOT.
+String validation uses `StringLength` to avoid reflection-based collection checks.
+Dapper reads use concrete result types at their call sites so Dapper.AOT can
+generate row mappings. Its shared command factory binds SQL-builder parameters
+and forwards cancellation tokens; do not wrap reads in generic Dapper helpers or
+use `CommandDefinition`, which bypass source generation.
+Mapped model properties opt into their `[Column]` names with `[Dapper.UseColumnAttribute]`.
+A compile-time `DateTimeOffset` handler delegates timestamp conversion to the database provider.
 The regular build completes with zero warnings, and the native publish removes
 the MVC controller trimming warning.

@@ -1,24 +1,12 @@
-FROM mcr.microsoft.com/dotnet/sdk:11.0-resolute-aot AS restore
+FROM mcr.microsoft.com/dotnet/sdk:11.0-resolute-aot AS build
 WORKDIR /src
-COPY car-forum.slnx .
-COPY Shared/Shared.csproj Shared/
-COPY Models/Models.csproj Models/
-COPY Migrations/Migrations.csproj Migrations/
-COPY Logic/Logic.csproj Logic/
-COPY Data/Data.csproj Data/
-COPY Api/Api.csproj Api/
-COPY UI/UI.csproj UI/
-RUN dotnet restore car-forum.slnx
-
-FROM restore AS build
 COPY . .
 RUN dotnet publish UI/UI.csproj \
     -c Release \
-    --no-restore \
-    -o /out/client \
-    && dotnet publish Api/Api.csproj \
+    -o /out/client
+
+RUN dotnet publish Api/Api.csproj \
     -c Release \
-    --no-restore \
     -r linux-x64 \
     --self-contained true \
     -p:PublishAot=true \
