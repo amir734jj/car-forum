@@ -27,8 +27,15 @@ PostgreSQL, Dapper.AOT, ASP.NET Core Identity, and
 ## Run with Docker
 
 The Docker build uses .NET 11 Ubuntu Resolute images: the AOT SDK includes the
-native compiler toolchain, and the chiseled-extra runtime includes ICU and time
-zone data for globalization.
+native compiler toolchain, and the standard runtime-deps image includes ICU and
+time zone data for globalization. The final image installs curl for health checks.
+
+The image checks `http://127.0.0.1:8080/health` every 30 seconds, with a
+60-second startup grace period. The anonymous endpoint checks HTTP liveness,
+not database or external-service availability. Docker runs curl directly to
+probe the endpoint; no custom API command-line mode is needed.
+Keep the container's HTTP listener on port 8080. For a Coolify HTTP health check,
+use `GET /health` on port 8080 and expect status 200.
 
 ```powershell
 docker compose up --build

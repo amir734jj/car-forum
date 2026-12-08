@@ -38,6 +38,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddValidation();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
+builder.Services.AddHealthChecks();
 builder.Services.AddMemoryCache();
 builder.Services.AddSqlQueryPipeline();
 builder.Services.AddApplicationServices();
@@ -140,6 +141,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.MapApplicationEndpoints();
+app.MapHealthChecks("/health").AllowAnonymous();
 app.UseSpa(spa =>
 {
     spa.Options.SourcePath = "wwwroot";
