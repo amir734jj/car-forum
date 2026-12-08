@@ -1,0 +1,260 @@
+@page "/"
+@inject ForumApiClient Api
+@inject ForumAppState State
+
+<PageTitle>Car Forum</PageTitle>
+
+<section class="hero rounded-4 p-4 p-lg-5 mb-4 text-white">
+    <div class="col-lg-8">
+        <h1 class="display-5 fw-bold">Find a car. Start a conversation.</h1>
+        <p class="lead mb-0">Search the vehicle catalog, share ownership stories, and trade practical advice.</p>
+    </div>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <HxAlert Color="ThemeColor.Danger">@_error</HxAlert>
+}
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <h2 class="h4">Vehicle search</h2>
+                <p class="text-secondary">Use the NHTSA catalog to find a make and model.</p>
+                <div class="mb-3">
+                    <label class="form-label" for="make">Make</label>
+                    <input id="make" class="form-control" @bind="_make" placeholder="Honda" />
+                </div>
+                <div class="row g-3">
+                    <div class="col-5">
+                        <label class="form-label" for="year">Year</label>
+                        <input id="year" class="form-control" type="number" min="1900" max="2100"
+                               @bind="_year" />
+                    </div>
+                    <div class="col-7">
+                        <label class="form-label" for="model">Model (optional)</label>
+                        <input id="model" class="form-control" @bind="_model" placeholder="Civic" />
+                    </div>
+                </div>
+                <HxButton CssClass="mt-3" Color="ThemeColor.Primary" Text="Search cars"
+                          Enabled="!_searching" OnClick="SearchAsync" />
+            </div>
+        </div>
+
+        @if (_cars.Length > 0)
+        {
+            <div class="vstack gap-2 mt-3">
+                @foreach (var car in _cars)
+                {
+                    <div class="card">
+                        <div class="card-body d-flex align-items-center justify-content-between gap-3">
+                            <div>
+                                <strong>@car.Year @car.Make @car.Model</strong>
+                                <div class="small text-secondary">Catalog model @car.ModelId</div>
+                            </div>
+                            <HxButton Text="Discuss" Size="ButtonSize.Small" Color="ThemeColor.Dark"
+                                      OnClick="() => SelectCar(car)" />
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-7">
+        @if (_selectedCar is not null)
+        {
+            <div class="card border-primary shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start gap-3">
+                        <div>
+                            <span class="badge text-bg-primary">New discussion</span>
+                            <h2 class="h4 mt-2">@_selectedCar.Year @_selectedCar.Make @_selectedCar.Model</h2>
+                        </div>
+                        <HxButton Text="Cancel" Size="ButtonSize.Small" Outline="true"
+                                  Color="ThemeColor.Secondary" OnClick="ClearSelection" />
+                    </div>
+                    @if (State.CurrentUser is null)
+                    {
+                        <p class="mb-0"> <a href="/account">Sign in</a> to post about this car.</p>
+                    }
+                    else
+                    {
+                        <EditForm Model="_post" OnValidSubmit="CreatePostAsync">
+                            <DataAnnotationsValidator />
+                            <div class="mb-3">
+                                <label class="form-label">Title</label>
+                                <InputText class="form-control" @bind-Value="_post.Title" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Post</label>
+                                <InputTextArea class="form-control" rows="5" @bind-Value="_post.Body" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">VIN (optional)</label>
+                                <InputText class="form-control text-uppercase" maxlength="17"
+                                           @bind-Value="_post.Vin" />
+                                <div class="form-text">A VIN lets us fetch the first retail photo from Auto.dev.</div>
+                            </div>
+                            <ValidationSummary />
+                            <HxButton Text="Publish post" Color="ThemeColor.Primary"
+                                      ButtonType="ButtonType.Submit" Enabled="!_posting" />
+                        </EditForm>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h2 class="h3 mb-0">Recent discussions</h2>
+            @if (_selectedCar is not null)
+            {
+                <small class="text-secondary">Filtered by selected car</small>
+            }
+        </div>
+        @if (_loadingPosts)
+        {
+            <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+        }
+        else if (_posts.Length == 0)
+        {
+            <div class="empty-state text-center py-5 rounded-3">
+                <p class="lead mb-1">No discussions yet.</p>
+                <span class="text-secondary">Search for a car to start one.</span>
+            </div>
+        }
+        else
+        {
+            <div class="vstack gap-3">
+                @foreach (var post in _posts)
+                {
+                    <article class="card border-0 shadow-sm overflow-hidden">
+                        @if (!string.IsNullOrWhiteSpace(post.PhotoUrl))
+                        {
+                            <img src="@post.PhotoUrl" class="post-photo" alt="@post.Year @post.Make @post.Model" />
+                        }
+                        <div class="card-body">
+                            <div class="small text-primary fw-semibold">@post.Year @post.Make @post.Model</div>
+                            <h3 class="h5 mt-1"><a class="post-title" href="/posts/@post.Id">@post.Title</a></h3>
+                            <p class="text-secondary post-excerpt">@post.Body</p>
+                            <div class="d-flex justify-content-between small text-secondary">
+                                <span>By @post.Author</span>
+                                <span>@post.CommentCount comment@(post.CommentCount == 1 ? "" : "s")</span>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private string _make = "";
+    private string _model = "";
+    private int _year = DateTime.UtcNow.Year;
+    private string? _error;
+    private bool _searching;
+    private bool _posting;
+    private bool _loadingPosts = true;
+    private CarSearchResponse[] _cars = [];
+    private PostResponse[] _posts = [];
+    private CarSearchResponse? _selectedCar;
+    private CreatePostEditor _post = new();
+
+    protected override async Task OnInitializedAsync() => await LoadPostsAsync();
+
+    private async Task SearchAsync()
+    {
+        _error = null;
+        _searching = true;
+        try
+        {
+            _cars = await Api.SearchCarsAsync(_make, _year, _model);
+            if (_cars.Length == 0)
+            {
+                _error = "No matching cars were found.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _searching = false;
+        }
+    }
+
+    private async Task SelectCar(CarSearchResponse car)
+    {
+        _selectedCar = car;
+        _post = new() { Title = $"", Body = "" };
+        await LoadPostsAsync(car.Make, car.Model, car.Year);
+    }
+
+    private async Task ClearSelection()
+    {
+        _selectedCar = null;
+        await LoadPostsAsync();
+    }
+
+    private async Task CreatePostAsync()
+    {
+        if (_selectedCar is null)
+        {
+            return;
+        }
+
+        _posting = true;
+        _error = null;
+        try
+        {
+            var request = new CreatePostRequest
+            {
+                Make = _selectedCar.Make,
+                Model = _selectedCar.Model,
+                Year = _selectedCar.Year,
+                Title = _post.Title,
+                Body = _post.Body,
+                Vin = string.IsNullOrWhiteSpace(_post.Vin) ? null : _post.Vin
+            };
+            var post = await Api.CreatePostAsync(request);
+            _posts = _posts.Prepend(post).ToArray();
+            _post = new();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _posting = false;
+        }
+    }
+
+    private async Task LoadPostsAsync(string? make = null, string? model = null, int? year = null)
+    {
+        _loadingPosts = true;
+        try
+        {
+            _posts = await Api.GetPostsAsync(make, model, year);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loadingPosts = false;
+        }
+    }
+
+    private sealed class CreatePostEditor
+    {
+        public string Title { get; set; } = "";
+        public string Body { get; set; } = "";
+        public string? Vin { get; set; }
+    }
+}

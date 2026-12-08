@@ -1,0 +1,46 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using Logic.Interfaces;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
+using Models;
+using Models.Entities;
+
+namespace Logic.Services;
+
+public sealed class JwtTokenService(
+    IConfiguration configuration,
+    UserManager<ApplicationUser> userManager) : IJwtTokenService
+{
+    public async Task<string> CreateTokenAsync(
+        ApplicationUser user, CancellationToken cancellationToken)
+    {
+        var secret = configuration["Jwt:Key"]
+            ?? throw new InvalidOperationException("Jwt:Key is required.");
+        var issuer = configuration["Jwt:Issuer"] ?? "CarForum";
+        var audience = configuration["Jwt:Audience"] ?? "CarForum.UI";
+        var minutes = int.TryParse(configuration["Jwt:ExpirationMinutes"], out var parsed)
+            ? parsed
+            : 60;
+        var roles = await userManager.GetRolesAsync(user);
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.DisplayName),
+            new(ClaimTypes.Email, user.Email ?? "")
+        };
+        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
+
+        var token = new JwtSecurityToken(
+            issuer,
+            audience,
+            claims,
+            expires: DateTime.UtcNow.AddMinutes(minutes),
+            signingCredentials: new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret)),
+                SecurityAlgorithms.HmacSha256));
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+}

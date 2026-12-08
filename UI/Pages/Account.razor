@@ -1,0 +1,105 @@
+@page "/account"
+@inject ForumAppState State
+@inject NavigationManager Navigation
+
+<PageTitle>Account</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-5">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h3">@( _registering ? "Create account" : "Sign in")</h1>
+                @if (!string.IsNullOrWhiteSpace(_error))
+                {
+                    <HxAlert Color="ThemeColor.Danger">@_error</HxAlert>
+                }
+                <EditForm Model="_form" OnValidSubmit="SubmitAsync">
+                    <DataAnnotationsValidator />
+                    @if (_registering)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label">Display name</label>
+                            <InputText class="form-control" @bind-Value="_form.DisplayName" />
+                        </div>
+                    }
+                    <div class="mb-3">
+                        <label class="form-label">Email</label>
+                        <InputText type="email" class="form-control" @bind-Value="_form.Email" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Password</label>
+                        <InputText type="password" class="form-control" @bind-Value="_form.Password" />
+                    </div>
+                    <ValidationSummary />
+                    <HxButton ButtonType="ButtonType.Submit" Color="ThemeColor.Primary"
+                              Text="@(_registering ? "Create account" : "Sign in")"
+                              Enabled="!_submitting" CssClass="w-100" />
+                </EditForm>
+                <button class="btn btn-link mt-3 w-100" @onclick="ToggleMode">
+                    @(_registering ? "Already have an account? Sign in" : "First time here? Create an account")
+                </button>
+                @if (_registering)
+                {
+                    <p class="text-secondary small mb-0">
+                        The first account created becomes the forum administrator.
+                    </p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly AccountEditor _form = new();
+    private bool _registering;
+    private bool _submitting;
+    private string? _error;
+
+    private void ToggleMode()
+    {
+        _registering = !_registering;
+        _error = null;
+    }
+
+    private async Task SubmitAsync()
+    {
+        _submitting = true;
+        _error = null;
+        try
+        {
+            if (_registering)
+            {
+                await State.RegisterAsync(new RegisterRequest
+                {
+                    Email = _form.Email,
+                    Password = _form.Password,
+                    DisplayName = _form.DisplayName
+                });
+            }
+            else
+            {
+                await State.LoginAsync(new LoginRequest
+                {
+                    Email = _form.Email,
+                    Password = _form.Password
+                });
+            }
+            Navigation.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private sealed class AccountEditor
+    {
+        public string Email { get; set; } = "";
+        public string Password { get; set; } = "";
+        public string DisplayName { get; set; } = "";
+    }
+}

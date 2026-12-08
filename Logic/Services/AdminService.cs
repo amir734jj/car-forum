@@ -1,0 +1,117 @@
+using System.ComponentModel.DataAnnotations.Schema;
+using Data;
+using Data.Extensions;
+using Logic.DependencyInjection;
+using Models;
+using Shared;
+using Logic.Interfaces;
+using Models.Entities;
+using SqlQueryBuilderAot.Enums;
+using SqlQueryBuilderAot.Rendering.Plans;
+
+namespace Logic.Services;
+
+public sealed class AdminService(
+    IDbConnectionFactory connections,
+    SqlQueryPipeline pipeline) : IAdminService, IApplicationScoped
+{
+    public async Task<IReadOnlyList<AdminUserResponse>> GetUsersAsync(
+        CancellationToken cancellationToken)
+    {
+        await using var connection = connections.CreateConnection();
+        var usersQuery = pipeline.Build(builder => builder.CreateSelect<UserRow>()
+            .Select(
+                user => user.Id,
+                user => user.Email,
+                user => user.DisplayName)
+            .JoinSubquery<UserRoleRow, AdminRoleRow>(
+                JoinType.Left,
+                roles => roles
+                    .Select(
+                        role => role.UserId,
+                        role => role.RoleName)
+                    .Where(
+                        role => role.RoleName,
+                        WhereOperator.Equal,
+                        RoleNames.Admin),
+                (user, role) => role.UserId == user.Id)
+            .Select<AdminRoleRow>(role => role.RoleName)
+            .OrderBy(user => user.CreatedAt));
+
+        var users = (await usersQuery.QueryAsync<AdminUserRow>(
+            connection, cancellationToken)).ToList();
+        var result = new List<AdminUserResponse>(users.Count);
+        foreach (var user in users)
+        {
+            result.Add(new(
+                user.Id,
+                user.Email ?? "",
+                user.DisplayName,
+                string.Equals(
+                    user.RoleName,
+                    RoleNames.Admin,
+                    StringComparison.Ordinal)));
+        }
+        return result;
+    }
+
+    public async Task<bool> UpdateRoleAsync(
+        Guid userId, bool isAdmin, CancellationToken cancellationToken)
+    {
+        return await connections.ExecuteInTransactionAsync(
+            async (connection, transaction) =>
+            {
+                var existsQuery = pipeline.Build(builder =>
+                    builder.CreateSelect<UserRow>()
+                        .Select([row => row.Id])
+                        .Where(row => row.Id, WhereOperator.Equal, userId)
+                        .Limit(1));
+                var exists = await existsQuery.QuerySingleOrDefaultAsync<Guid?>(
+                    connection, cancellationToken, transaction);
+                if (exists is null)
+                {
+                    return false;
+                }
+
+                var removeRole = pipeline.Build(builder =>
+                    builder.CreateDelete<UserRoleRow>()
+                        .Where(row => row.UserId, WhereOperator.Equal, userId)
+                        .AndWhere(
+                            row => row.RoleName,
+                            WhereOperator.In,
+                            new[] { RoleNames.Admin, RoleNames.User }));
+                await removeRole.ExecuteAsync(
+                    connection, cancellationToken, transaction);
+                var addRole = pipeline.Build(builder =>
+                    builder.CreateInsert<UserRoleRow>()
+                        .Value(row => row.Id, Guid.NewGuid())
+                        .Value(row => row.UserId, userId)
+                        .Value(
+                            row => row.RoleName,
+                            isAdmin ? RoleNames.Admin : RoleNames.User));
+                await addRole.ExecuteAsync(
+                    connection, cancellationToken, transaction);
+
+                return true;
+            },
+            cancellationToken);
+    }
+
+    private sealed class AdminUserRow
+    {
+        public Guid Id { get; init; }
+        public string? Email { get; init; }
+        public string DisplayName { get; init; } = "";
+        public string? RoleName { get; init; }
+    }
+
+    [Table("asp_net_user_roles")]
+    private sealed class AdminRoleRow
+    {
+        [Column("user_id")]
+        public Guid UserId { get; init; }
+
+        [Column("role_name")]
+        public string RoleName { get; init; } = "";
+    }
+}

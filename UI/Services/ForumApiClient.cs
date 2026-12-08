@@ -1,0 +1,117 @@
+using System.Net;
+using Refit;
+using Shared;
+
+namespace UI.Services;
+
+public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
+{
+    public async Task<UserResponse?> GetCurrentUserAsync(
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await api.GetCurrentUserAsync(cancellationToken);
+        return response.StatusCode == HttpStatusCode.Unauthorized
+            ? null
+            : response.Content;
+    }
+
+    public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
+    {
+        var response = await api.RegisterAsync(request);
+        await tokens.SetAsync(response.AccessToken);
+        return response;
+    }
+
+    public async Task<AuthResponse> LoginAsync(LoginRequest request)
+    {
+        var response = await api.LoginAsync(request);
+        await tokens.SetAsync(response.AccessToken);
+        return response;
+    }
+
+    public async Task LogoutAsync()
+    {
+        await tokens.ClearAsync();
+    }
+
+    public Task<CarSearchResponse[]> SearchCarsAsync(
+        string make, int year, string? model = null) =>
+        api.SearchCarsAsync(make, year, model);
+
+    public Task<PostResponse[]> GetPostsAsync(
+        string? make = null, string? model = null, int? year = null) =>
+        api.GetPostsAsync(make, model, year);
+
+    public async Task<PostDetailsResponse?> GetPostAsync(Guid id)
+    {
+        using var response = await api.GetPostAsync(id);
+        return response.StatusCode == HttpStatusCode.NotFound
+            ? null
+            : response.Content;
+    }
+
+    public Task<PostResponse> CreatePostAsync(CreatePostRequest request) =>
+        api.CreatePostAsync(request);
+
+    public Task<CommentResponse> AddCommentAsync(
+        Guid postId, CreateCommentRequest request) =>
+        api.AddCommentAsync(postId, request);
+
+    public Task<GlobalConfig> GetGlobalConfigAsync() =>
+        api.GetGlobalConfigAsync();
+
+    public async Task SaveGlobalConfigAsync(GlobalConfig request)
+    {
+        using var response = await api.SaveGlobalConfigAsync(request);
+        await response.EnsureSuccessfulAsync();
+    }
+
+    public Task<AdminUserResponse[]> GetAdminUsersAsync() =>
+        api.GetAdminUsersAsync();
+
+    public async Task UpdateUserRoleAsync(Guid userId, bool isAdmin)
+    {
+        using var response = await api.UpdateUserRoleAsync(
+            userId, new UpdateUserRoleRequest { IsAdmin = isAdmin });
+        await response.EnsureSuccessfulAsync();
+    }
+}
+
+public sealed class ForumAppState(ForumApiClient api)
+{
+    public UserResponse? CurrentUser { get; private set; }
+    public bool Loaded { get; private set; }
+
+    public event Action? Changed;
+
+    public async Task InitializeAsync()
+    {
+        if (Loaded)
+        {
+            return;
+        }
+
+        CurrentUser = await api.GetCurrentUserAsync();
+        Loaded = true;
+        Changed?.Invoke();
+    }
+
+    public async Task LoginAsync(LoginRequest request) =>
+        SetUser((await api.LoginAsync(request)).User);
+
+    public async Task RegisterAsync(RegisterRequest request) =>
+        SetUser((await api.RegisterAsync(request)).User);
+
+    public async Task LogoutAsync()
+    {
+        await api.LogoutAsync();
+        SetUser(null);
+    }
+
+    private void SetUser(UserResponse? user)
+    {
+        CurrentUser = user;
+        Loaded = true;
+        Changed?.Invoke();
+    }
+}

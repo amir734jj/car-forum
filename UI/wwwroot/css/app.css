@@ -1,0 +1,84 @@
+html, body {
+    min-height: 100%;
+}
+
+body {
+    background: #f5f7fa;
+    color: #18212f;
+}
+
+.app-shell {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1;
+}
+
+.hero {
+    background:
+        linear-gradient(115deg, rgba(4, 22, 43, .95), rgba(15, 92, 143, .82)),
+        url("https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1600&q=80") center/cover;
+    min-height: 240px;
+    display: flex;
+    align-items: center;
+}
+
+.loading-screen {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+.post-photo {
+    width: 100%;
+    height: 220px;
+    object-fit: cover;
+}
+
+.post-hero-photo {
+    width: 100%;
+    max-height: 480px;
+    object-fit: cover;
+}
+
+.post-title {
+    color: inherit;
+    text-decoration: none;
+}
+
+.post-title:hover {
+    color: var(--bs-primary);
+}
+
+.post-excerpt {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.post-body {
+    white-space: pre-wrap;
+}
+
+.empty-state {
+    background: #fff;
+    border: 1px dashed #c5cfda;
+}
+
+#blazor-error-ui {
+    background: #fff3cd;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, .15);
+    display: none;
+    left: 0;
+    padding: .75rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}

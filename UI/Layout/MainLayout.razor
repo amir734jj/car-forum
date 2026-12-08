@@ -1,0 +1,68 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject ForumAppState State
+@inject NavigationManager Navigation
+
+<div class="app-shell">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">Car Forum</a>
+            <div class="navbar-nav flex-row gap-3 align-items-center">
+                <a class="nav-link" href="/">Browse</a>
+                @if (State.CurrentUser is not null)
+                {
+                    @if (State.CurrentUser.IsAdmin)
+                    {
+                        <a class="nav-link" href="/admin">Admin</a>
+                    }
+                    <span class="text-light small">@State.CurrentUser.DisplayName</span>
+                    <HxButton Text="Sign out" Color="ThemeColor.Light" Size="ButtonSize.Small"
+                              Outline="true" OnClick="SignOutAsync" />
+                }
+                else
+                {
+                    <a class="nav-link" href="/account">Sign in</a>
+                }
+            </div>
+        </div>
+    </nav>
+    @if (!string.IsNullOrWhiteSpace(_sessionError))
+    {
+        <div class="container mt-3">
+            <HxAlert Color="ThemeColor.Warning">@_sessionError</HxAlert>
+        </div>
+    }
+    <main class="container py-4">
+        @Body
+    </main>
+    <footer class="border-top py-4 mt-5">
+        <div class="container text-secondary small">
+            Built with Blazor WebAssembly, Havit, PostgreSQL, Dapper, and .NET Native AOT.
+        </div>
+    </footer>
+</div>
+
+@code {
+    private string? _sessionError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += StateHasChanged;
+        try
+        {
+            await State.InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            _sessionError = ex.Message;
+        }
+    }
+
+    private async Task SignOutAsync()
+    {
+        await State.LogoutAsync();
+        Navigation.NavigateTo("/");
+    }
+
+    public void Dispose() => State.Changed -= StateHasChanged;
+}

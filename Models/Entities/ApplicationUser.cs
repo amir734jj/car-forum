@@ -1,0 +1,10 @@
+using Microsoft.AspNetCore.Identity;
+using Models.Interfaces;
+
+namespace Models.Entities;
+
+public sealed class ApplicationUser : IdentityUser<Guid>, IEntity
+{
+    public string DisplayName { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+}

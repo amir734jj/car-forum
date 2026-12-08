@@ -1,0 +1,23 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Shared;
+
+namespace UI.Serialization;
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(RegisterRequest))]
+[JsonSerializable(typeof(LoginRequest))]
+[JsonSerializable(typeof(UserResponse))]
+[JsonSerializable(typeof(AuthResponse))]
+[JsonSerializable(typeof(VehicleMakeResponse[]))]
+[JsonSerializable(typeof(CarSearchResponse[]))]
+[JsonSerializable(typeof(CreatePostRequest))]
+[JsonSerializable(typeof(PostResponse))]
+[JsonSerializable(typeof(PostResponse[]))]
+[JsonSerializable(typeof(PostDetailsResponse))]
+[JsonSerializable(typeof(CreateCommentRequest))]
+[JsonSerializable(typeof(CommentResponse))]
+[JsonSerializable(typeof(GlobalConfig))]
+[JsonSerializable(typeof(AdminUserResponse[]))]
+[JsonSerializable(typeof(UpdateUserRoleRequest))]
+public sealed partial class ClientJsonContext : JsonSerializerContext;

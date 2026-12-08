@@ -1,3 +1,9 @@
 <Solution>
-  <Project Path="CarForum.Api/CarForum.Api.csproj" />
+  <Project Path="Api/Api.csproj" />
+  <Project Path="UI/UI.csproj" />
+  <Project Path="Migrations/Migrations.csproj" />
+  <Project Path="Models/Models.csproj" />
+  <Project Path="Shared/Shared.csproj" />
+  <Project Path="Logic/Logic.csproj" />
+  <Project Path="Data/Data.csproj" />
 </Solution>

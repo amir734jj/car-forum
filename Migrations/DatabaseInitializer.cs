@@ -1,0 +1,110 @@
+using Models;
+using Migrations.Interfaces;
+using Data;
+using Models.Entities;
+using SqlQueryBuilderAot.Enums;
+using SqlQueryBuilderAot.Rendering.Plans;
+
+namespace Migrations;
+
+public sealed class DatabaseInitializer(
+    IDbConnectionFactory connections,
+    SqlQueryPipeline pipeline) : MigrationBase(connections), IDatabaseInitializer
+{
+    public Task InitializeAsync(CancellationToken cancellationToken) =>
+        UpAsync(cancellationToken);
+
+    protected override IReadOnlyList<SqlQueryBuilderAot.Interfaces.Output.IBuiltQuery>
+        BuildQueries() =>
+        [
+            pipeline.Build(builder => builder.CreateTable<UserRow>()
+                .IfNotExists()
+                .Column(row => row.Id, ColumnType.Guid, nullable: false)
+                .Column(row => row.UserName, ColumnType.Text, length: 256)
+                .Column(row => row.NormalizedUserName, ColumnType.Text, length: 256)
+                .Column(row => row.Email, ColumnType.Text, length: 256)
+                .Column(row => row.NormalizedEmail, ColumnType.Text, length: 256)
+                .Column(row => row.EmailConfirmed, ColumnType.Boolean, nullable: false)
+                    .Default(row => row.EmailConfirmed, false)
+                .Column(row => row.PasswordHash, ColumnType.Text)
+                .Column(row => row.SecurityStamp, ColumnType.Text)
+                .Column(row => row.ConcurrencyStamp, ColumnType.Text)
+                .Column(row => row.DisplayName, ColumnType.Text, nullable: false, length: 100)
+                .Column(row => row.CreatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
+                .PrimaryKey(row => row.Id)
+                .Unique(row => row.NormalizedUserName)
+                .Unique(row => row.NormalizedEmail)),
+            pipeline.Build(builder => builder.CreateTable<RoleRow>()
+                .IfNotExists()
+                .Column(row => row.Id, ColumnType.Guid, nullable: false)
+                .Column(row => row.Name, ColumnType.Text, length: 256)
+                .Column(row => row.NormalizedName, ColumnType.Text, length: 256)
+                .Column(row => row.ConcurrencyStamp, ColumnType.Text)
+                .PrimaryKey(row => row.Id)
+                .Unique(row => row.NormalizedName)),
+            pipeline.Build(builder => builder.CreateTable<UserRoleRow>()
+                .IfNotExists()
+                .Column(row => row.Id, ColumnType.Guid, nullable: false)
+                .Column(row => row.UserId, ColumnType.Guid, nullable: false)
+                .Column(row => row.RoleName, ColumnType.Text, nullable: false, length: 50)
+                .PrimaryKey(row => row.Id)
+                .Unique(row => row.UserId, row => row.RoleName)
+                .ForeignKey<UserRow>([row => row.UserId], [row => row.Id])),
+            pipeline.Build(builder => builder.CreateTable<GlobalConfigRow>()
+                .IfNotExists()
+                .Column(row => row.Id, ColumnType.Guid, nullable: false)
+                .Column(row => row.Key, ColumnType.Text, nullable: false, length: 200)
+                .Column(row => row.Value, ColumnType.Text, nullable: false)
+                .Column(row => row.UpdatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
+                .PrimaryKey(row => row.Id)
+                .Unique(row => row.Key)),
+            pipeline.Build(builder => builder.CreateTable<PostRow>()
+                .IfNotExists()
+                .Column(row => row.Id, ColumnType.Guid, nullable: false)
+                .Column(row => row.Make, ColumnType.Text, nullable: false, length: 100)
+                .Column(row => row.Model, ColumnType.Text, nullable: false, length: 100)
+                .Column(row => row.Year, ColumnType.Integer, nullable: false)
+                .Column(row => row.Vin, ColumnType.Text, length: 17)
+                .Column(row => row.Title, ColumnType.Text, nullable: false, length: 160)
+                .Column(row => row.Body, ColumnType.Text, nullable: false)
+                .Column(row => row.PhotoUrl, ColumnType.Text)
+                .Column(row => row.AuthorId, ColumnType.Guid, nullable: false)
+                .Column(row => row.CreatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
+                .PrimaryKey(row => row.Id)
+                .ForeignKey<UserRow>([row => row.AuthorId], [row => row.Id])),
+            pipeline.Build(builder => builder.CreateTable<CommentRow>()
+                .IfNotExists()
+                .Column(row => row.Id, ColumnType.Guid, nullable: false)
+                .Column(row => row.PostId, ColumnType.Guid, nullable: false)
+                .Column(row => row.AuthorId, ColumnType.Guid, nullable: false)
+                .Column(row => row.Body, ColumnType.Text, nullable: false, length: 3000)
+                .Column(row => row.CreatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
+                .PrimaryKey(row => row.Id)
+                .ForeignKey<PostRow>([row => row.PostId], [row => row.Id])
+                .ForeignKey<UserRow>([row => row.AuthorId], [row => row.Id])),
+            pipeline.Build(builder => builder.CreateIndex<PostRow>("ix_posts_car")
+                .Column(row => row.Make)
+                .Column(row => row.Model)
+                .Column(row => row.Year)
+                .Column(row => row.CreatedAt, SortDirection.Descending)
+                .IfNotExists()),
+            pipeline.Build(builder => builder.CreateIndex<PostRow>("ix_posts_created_at")
+                .Column(row => row.CreatedAt, SortDirection.Descending)
+                .IfNotExists()),
+            pipeline.Build(builder => builder.CreateIndex<CommentRow>("ix_comments_post")
+                .Column(row => row.PostId)
+                .Column(row => row.CreatedAt)
+                .IfNotExists()),
+            SeedRole(RoleNames.User),
+            SeedRole(RoleNames.Admin)
+        ];
+
+    private SqlQueryBuilderAot.Interfaces.Output.IBuiltQuery SeedRole(string name) =>
+        pipeline.Build(builder => builder.CreateInsert<RoleRow>()
+            .Value(row => row.Id, Guid.NewGuid())
+            .Value(row => row.Name, name)
+            .Value(row => row.NormalizedName, name.ToUpperInvariant())
+            .Value(row => row.ConcurrencyStamp, $"seed-{name.ToLowerInvariant()}")
+            .OnConflict(row => row.NormalizedName)
+            .DoNothing());
+}

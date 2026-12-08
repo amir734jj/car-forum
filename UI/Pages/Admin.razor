@@ -1,0 +1,125 @@
+@page "/admin"
+@inject ForumApiClient Api
+@inject ForumAppState State
+
+<PageTitle>Administration</PageTitle>
+
+@if (State.CurrentUser?.IsAdmin != true)
+{
+    <HxAlert Color="ThemeColor.Warning">Administrator access is required.</HxAlert>
+}
+else
+{
+    <h1>Administration</h1>
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <HxAlert Color="@(_success ? ThemeColor.Success : ThemeColor.Danger)">@_message</HxAlert>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h2 class="h4">Global configuration</h2>
+                    <label class="form-label" for="api-key">Auto.dev API key</label>
+                    <input id="api-key" type="password" class="form-control"
+                           @bind="_config.AutoDevApiKey" />
+                    <HxButton CssClass="mt-3" Color="ThemeColor.Primary" Text="Save configuration"
+                              OnClick="SaveConfigAsync" Enabled="!_saving" />
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h2 class="h4">Users</h2>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead>
+                                <tr><th>User</th><th>Email</th><th>Role</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var user in _users)
+                                {
+                                    <tr>
+                                        <td>@user.DisplayName</td>
+                                        <td>@user.Email</td>
+                                        <td>@(user.IsAdmin ? "Admin" : "User")</td>
+                                        <td class="text-end">
+                                            <HxButton Text="@(user.IsAdmin ? "Demote" : "Promote")"
+                                                      Outline="true" Color="ThemeColor.Secondary"
+                                                      Size="ButtonSize.Small"
+                                                      OnClick="() => ToggleRoleAsync(user)" />
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private GlobalConfig _config = new();
+    private AdminUserResponse[] _users = [];
+    private string? _message;
+    private bool _success;
+    private bool _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await State.InitializeAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (State.CurrentUser?.IsAdmin != true)
+        {
+            return;
+        }
+
+        _config = await Api.GetGlobalConfigAsync();
+        _users = await Api.GetAdminUsersAsync();
+    }
+
+    private async Task SaveConfigAsync()
+    {
+        _saving = true;
+        try
+        {
+            await Api.SaveGlobalConfigAsync(_config);
+            _config = await Api.GetGlobalConfigAsync();
+            _message = "Configuration saved.";
+            _success = true;
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+            _success = false;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task ToggleRoleAsync(AdminUserResponse user)
+    {
+        try
+        {
+            await Api.UpdateUserRoleAsync(user.Id, !user.IsAdmin);
+            await LoadAsync();
+            _message = "User role updated.";
+            _success = true;
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+            _success = false;
+        }
+    }
+}
