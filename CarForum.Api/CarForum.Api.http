@@ -1,0 +1,9 @@
+@CarForum_Api_HostAddress = http://localhost:5000
+
+GET {{CarForum_Api_HostAddress}}/api/makes?search=honda
+Accept: application/json
+
+###
+
+GET {{CarForum_Api_HostAddress}}/api/cars?make=Honda&year=2020&model=civic
+Accept: application/json
