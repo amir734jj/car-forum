@@ -1,5 +1,5 @@
 (() => {
-    const preferences = ["system", "light", "dark"];
+    const preferences = ["light", "dark", "system"];
     const systemPreference = window.matchMedia("(prefers-color-scheme: dark)");
     let preference = "system";
 
@@ -34,7 +34,8 @@
     });
 
     function toggle() {
-        const next = document.documentElement.dataset.bsTheme === "dark" ? "light" : "dark";
+        const current = preferences.indexOf(preference);
+        const next = preferences[(current + 1) % preferences.length];
         apply(next);
         return next;
     }

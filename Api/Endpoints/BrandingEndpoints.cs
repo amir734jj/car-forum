@@ -8,6 +8,14 @@ public static class BrandingEndpoints
 
     public static void MapBrandingEndpoints(IEndpointRouteBuilder app)
     {
+        app.MapGet("/api/branding/theme", async (
+            IGlobalConfigService config,
+            CancellationToken cancellationToken) =>
+            Results.Text((await config.GetAsync(cancellationToken)).Theme, "text/plain"))
+            .AllowAnonymous()
+            .WithTags("Branding")
+            .WithSummary("Get the configured Bootstrap theme");
+
         app.MapGet("/api/branding/favicon.svg", (HttpContext context) =>
         {
             if (context.Request.Headers.IfNoneMatch.Contains(CacheTag))

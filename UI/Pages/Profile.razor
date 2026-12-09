@@ -4,6 +4,10 @@
 @inject ForumAppState State
 
 <PageTitle>@(_profile?.DisplayName ?? "User profile")</PageTitle>
+<SeoHead Title="@((_profile?.DisplayName ?? "User profile") + " | Car Forum")"
+         Description="@(_profile is null ? "View a Car Forum member profile." : $"{_profile.DisplayName}'s posts, comments, and garage on Car Forum.")"
+         OpenGraphType="profile"
+         ImageUrl="@(_profile is null ? null : Api.ResolveApiUrl(_profile.AvatarUrl))" />
 
 @if (_loading)
 {

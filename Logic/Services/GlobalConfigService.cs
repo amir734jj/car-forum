@@ -35,6 +35,11 @@ public sealed class GlobalConfigService(
         GlobalConfig config, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(config);
+        config.Theme = config.Theme.Trim().ToLowerInvariant();
+        if (!SiteThemes.Contains(config.Theme))
+        {
+            throw new ArgumentException("Select a supported Bootstrap or Bootswatch theme.", nameof(config));
+        }
 
         await database.ExecuteInTransactionAsync(
             async context =>

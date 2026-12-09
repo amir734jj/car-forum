@@ -3,11 +3,14 @@
 @inject ForumAppState State
 
 <PageTitle>Car Forum</PageTitle>
+<SeoHead Title="Car Forum"
+         Description="Browse vehicle discussions, research a car, and connect with other car enthusiasts."
+         Path="/" />
 
 <section class="hero rounded-4 p-4 p-lg-5 mb-4">
     <div class="col-lg-8">
         <h1 class="display-5 fw-bold">Find a car. Start a conversation.</h1>
-        <p class="lead mb-0">Type a make, model, and year such as “Honda Civic 2026”.</p>
+        <p class="lead mb-0">Type a make and model, or add a year to search a specific model year.</p>
     </div>
 </section>
 
@@ -19,12 +22,12 @@
 <HxCard CssClass="border-0 shadow-sm mb-4">
     <BodyTemplate>
         <HxCardTitle HtmlElement="h2" CssClass="h4">Quick vehicle search</HxCardTitle>
-        <HxAutosuggest Label="Car" Placeholder="Honda Civic 2026"
+        <HxAutosuggest Placeholder="Honda Civic (uses 2026)"
                        TItem="CarSearchResponse" TValue="CarSearchResponse"
                        @bind-Value="_selectedCar" @bind-Value:after="SelectCarAsync"
                        DataProvider="SuggestCarsAsync" TextSelector="CarLabel"
                        ItemFromValueResolver="car => Task.FromResult(car)" MinimumLength="3">
-            <EmptyTemplate>No matching cars. Include the year in your search.</EmptyTemplate>
+            <EmptyTemplate>No matching cars for the selected year.</EmptyTemplate>
         </HxAutosuggest>
     </BodyTemplate>
 </HxCard>
@@ -108,12 +111,17 @@ else
                         <div class="post-heading">
                             @if (!string.IsNullOrWhiteSpace(post.PhotoUrl))
                             {
-                                <img class="post-photo"
-                                     src="@Api.ResolveApiUrl(post.PhotoUrl)"
-                                     alt="@CarLabel(post.Make, post.Model, post.Year)" />
+                                <HxNavLink Href="@GetVehicleDiscussionsUrl(post)" CssClass="post-photo-link p-0">
+                                    <img class="post-photo"
+                                         src="@Api.ResolveApiUrl(post.PhotoUrl)"
+                                         alt="@CarLabel(post.Make, post.Model, post.Year)" />
+                                </HxNavLink>
                             }
                             <div class="post-heading-content">
-                                <div class="small text-primary-emphasis fw-semibold">@post.Year @post.Make @post.Model</div>
+                                <HxNavLink Href="@GetVehicleDiscussionsUrl(post)"
+                                           CssClass="small text-primary-emphasis fw-semibold p-0">
+                                    @post.Year @post.Make @post.Model
+                                </HxNavLink>
                                 <HxCardTitle HtmlElement="h3" CssClass="h5 mt-1 mb-0">
                                     <HxNavLink Href="@($"/posts/{post.Id}")" CssClass="post-title p-0">@post.Title</HxNavLink>
                                 </HxCardTitle>
@@ -286,6 +294,10 @@ else
 
     private static string VehiclePhotoUrl(CarSearchResponse car) =>
         $"/api/car-photos?make={Uri.EscapeDataString(car.Make)}&model={Uri.EscapeDataString(car.Model)}&year={car.Year}";
+
+    private static string GetVehicleDiscussionsUrl(PostResponse post) =>
+        $"/?make={Uri.EscapeDataString(post.Make)}" +
+        $"&model={Uri.EscapeDataString(post.Model)}&year={post.Year}";
 
     private static string CarLabel(CarSearchResponse car) =>
         CarLabel(car.Make, car.Model, car.Year);

@@ -123,6 +123,9 @@ public sealed class GlobalConfig
 
     [StringLength(500)]
     public string AutoDevApiKey { get; set; } = "";
+
+    [Required, StringLength(50)]
+    public string Theme { get; set; } = SiteThemes.Default;
 }
 
 /// <summary>An account shown in the administration panel.</summary>

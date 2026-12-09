@@ -5,6 +5,10 @@
 @inject IHxMessageBoxService MessageBox
 
 <PageTitle>@(_details?.Post.Title ?? "Discussion")</PageTitle>
+<SeoHead Title="@((_details?.Post.Title ?? "Discussion") + " | Car Forum")"
+         Description="@GetSeoDescription()"
+         OpenGraphType="article"
+         ImageUrl="@GetSeoImageUrl()" />
 
 @if (_loading)
 {
@@ -41,9 +45,11 @@ else
                 <div class="post-heading">
                     @if (!string.IsNullOrWhiteSpace(_details.Post.PhotoUrl))
                     {
-                        <img class="post-photo"
-                             src="@Api.ResolveApiUrl(_details.Post.PhotoUrl)"
-                             alt="@($"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}")" />
+                        <HxNavLink Href="@GetVehicleDiscussionsUrl(_details.Post)" CssClass="post-photo-link p-0">
+                            <img class="post-photo"
+                                 src="@Api.ResolveApiUrl(_details.Post.PhotoUrl)"
+                                 alt="@($"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}")" />
+                        </HxNavLink>
                     }
                     <div class="post-heading-content">
                         <HxBadge Color="ThemeColor.Primary">@_details.Post.Year @_details.Post.Make @_details.Post.Model</HxBadge>
@@ -159,6 +165,16 @@ else
     private string? _moderationError;
     private string? _commentError;
     private ImageUpload? _commentImages;
+
+    private string GetSeoDescription() =>
+        _details is null
+            ? "Read a vehicle discussion on Car Forum."
+            : $"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}: {_details.Post.Body}";
+
+    private string? GetSeoImageUrl() =>
+        string.IsNullOrWhiteSpace(_details?.Post.PhotoUrl)
+            ? null
+            : Api.ResolveApiUrl(_details.Post.PhotoUrl);
 
     private string GetVehicleDiscussionsUrl(PostResponse post) =>
         Navigation.GetUriWithQueryParameters(Navigation.BaseUri, new Dictionary<string, object?>

@@ -11,8 +11,8 @@
         <HxNavbarBrand CssClass="fw-bold" Href="/">Car Forum</HxNavbarBrand>
         <HxNavbarToggler AriaLabel="Toggle navigation" />
         <HxNavbarCollapse>
-            <div class="d-flex flex-wrap gap-3 align-items-center ms-lg-auto py-2 py-lg-0">
-                <HxNav CssClass="flex-row gap-3 align-items-center">
+            <div class="navbar-actions d-flex gap-3 align-items-lg-center ms-lg-auto py-2 py-lg-0">
+                <HxNav CssClass="primary-nav gap-3 align-items-lg-center">
                     <HxNavLink Href="/" Match="NavLinkMatch.All">Browse</HxNavLink>
                     @if (State.Loaded && State.CurrentUser?.IsAdmin == true)
                     {
@@ -23,7 +23,6 @@
                         <HxNavLink Href="/account">Sign in</HxNavLink>
                     }
                 </HxNav>
-                <ColorModePicker />
                 @if (State.CurrentUser is not null)
                 {
                     <HxNavLink Href="@($"/users/{State.CurrentUser.Id}")"
@@ -36,6 +35,7 @@
                     <HxButton Text="Sign out" Color="ThemeColor.Light" Size="ButtonSize.Small"
                               Outline="true" OnClick="SignOutAsync" />
                 }
+                <ColorModePicker />
             </div>
         </HxNavbarCollapse>
     </HxNavbar>

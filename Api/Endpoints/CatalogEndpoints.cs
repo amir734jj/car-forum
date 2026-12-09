@@ -89,11 +89,7 @@ public static class CatalogEndpoints
 
             var tokens = query.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var year = tokens.Select(token => int.TryParse(token, out var value) ? (int?)value : null)
-                .LastOrDefault(value => value is not null);
-            if (year is null)
-            {
-                return TypedResults.Ok(Array.Empty<CarSearchResponse>());
-            }
+                .LastOrDefault(value => value is not null) ?? DateTime.UtcNow.Year;
 
             var search = string.Join(' ', tokens.Where(token =>
                 !int.TryParse(token, out var value) || value != year));
@@ -107,7 +103,7 @@ public static class CatalogEndpoints
             foreach (var make in makeMatches)
             {
                 var model = search[make.Name.Length..].Trim();
-                var cars = await catalog.GetCarsAsync([make], year.Value, cancellationToken);
+                var cars = await catalog.GetCarsAsync([make], year, cancellationToken);
                 results.AddRange(cars.Where(car => string.IsNullOrWhiteSpace(model) ||
                         car.Model.Contains(model, StringComparison.OrdinalIgnoreCase))
                     .Select(car => new CarSearchResponse(

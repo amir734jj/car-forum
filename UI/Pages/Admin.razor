@@ -1,8 +1,12 @@
 @page "/admin"
 @inject ForumApiClient Api
 @inject ForumAppState State
+@inject IJSRuntime JS
 
 <PageTitle>Administration</PageTitle>
+<SeoHead Title="Administration | Car Forum"
+         Description="Car Forum administration."
+         Robots="noindex, nofollow" />
 
 @if (!State.Loaded)
 {
@@ -25,11 +29,37 @@ else
             <HxCard CssClass="border-0 shadow-sm">
                 <BodyTemplate>
                     <HxCardTitle HtmlElement="h2" CssClass="h4">Global configuration</HxCardTitle>
-                    <HxInputText Label="CarImages API key" Type="InputType.Password"
-                                 @bind-Value="_config.CarImagesApiKey" />
-                    <HxInputText Label="Auto.dev API key (fallback)" Type="InputType.Password"
-                                 CssClass="mt-3"
-                                 @bind-Value="_config.AutoDevApiKey" />
+                    <label class="form-label" for="car-images-api-key">CarImages API key</label>
+                    <div class="input-group">
+                        <input id="car-images-api-key" class="form-control"
+                               type="@(_showCarImagesApiKey ? "text" : "password")"
+                               @bind="_config.CarImagesApiKey" />
+                        <button type="button" class="btn btn-outline-secondary"
+                                aria-label="@(_showCarImagesApiKey ? "Hide CarImages API key" : "Show CarImages API key")"
+                                @onclick="() => _showCarImagesApiKey = !_showCarImagesApiKey">
+                            @(_showCarImagesApiKey ? "Hide" : "Show")
+                        </button>
+                    </div>
+                    <label class="form-label mt-3" for="auto-dev-api-key">Auto.dev API key (fallback)</label>
+                    <div class="input-group">
+                        <input id="auto-dev-api-key" class="form-control"
+                               type="@(_showAutoDevApiKey ? "text" : "password")"
+                               @bind="_config.AutoDevApiKey" />
+                        <button type="button" class="btn btn-outline-secondary"
+                                aria-label="@(_showAutoDevApiKey ? "Hide Auto.dev API key" : "Show Auto.dev API key")"
+                                @onclick="() => _showAutoDevApiKey = !_showAutoDevApiKey">
+                            @(_showAutoDevApiKey ? "Hide" : "Show")
+                        </button>
+                    </div>
+                    <label class="form-label mt-3" for="site-theme-select">Site theme</label>
+                    <select id="site-theme-select" class="form-select"
+                            value="@_config.Theme" @onchange="PreviewThemeAsync">
+                        @foreach (var theme in SiteThemes.All)
+                        {
+                            <option value="@theme.Key">@theme.Value</option>
+                        }
+                    </select>
+                    <div class="form-text">Changing the dropdown previews the theme. Save to apply it for everyone.</div>
                     <HxButton CssClass="mt-3" Color="ThemeColor.Primary" Text="Save configuration"
                               OnClick="SaveConfigAsync" Enabled="!_saving" />
                 </BodyTemplate>
@@ -76,7 +106,8 @@ else
     private string? _message;
     private bool _success;
     private bool _saving;
-
+    private bool _showCarImagesApiKey;
+    private bool _showAutoDevApiKey;
     private Task<GridDataProviderResult<AdminUserResponse>> GetUsersAsync(
         GridDataProviderRequest<AdminUserResponse> request) =>
         Task.FromResult(request.ApplyTo(_users));
@@ -106,6 +137,29 @@ else
 
         _config = await Api.GetGlobalConfigAsync();
         _users = await Api.GetAdminUsersAsync();
+        try
+        {
+            await JS.InvokeVoidAsync("carForumTheme.apply", _config.Theme);
+        }
+        catch (JSException ex)
+        {
+            _message = $"Unable to apply the saved theme: {ex.Message}";
+            _success = false;
+        }
+    }
+
+    private async Task PreviewThemeAsync(ChangeEventArgs args)
+    {
+        try
+        {
+            _config.Theme = args.Value?.ToString() ?? SiteThemes.Default;
+            await JS.InvokeVoidAsync("carForumTheme.apply", _config.Theme);
+        }
+        catch (JSException ex)
+        {
+            _message = $"Unable to preview the theme: {ex.Message}";
+            _success = false;
+        }
     }
 
     private async Task SaveConfigAsync()
@@ -115,6 +169,16 @@ else
         {
             await Api.SaveGlobalConfigAsync(_config);
             _config = await Api.GetGlobalConfigAsync();
+            try
+            {
+                await JS.InvokeVoidAsync("carForumTheme.apply", _config.Theme);
+            }
+            catch (JSException ex)
+            {
+                _message = $"Configuration saved, but the theme could not be applied: {ex.Message}";
+                _success = false;
+                return;
+            }
             _message = "Configuration saved.";
             _success = true;
         }
