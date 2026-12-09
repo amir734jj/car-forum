@@ -17,8 +17,7 @@ public sealed class RegistrationService(
     ILookupNormalizer normalizer,
     IPasswordHasher<ApplicationUser> passwordHasher,
     RoleManager<ApplicationRole> roleManager,
-    SqlQueryPipeline pipeline,
-    IRegistrationCoordinator coordinator) : IRegistrationService, IApplicationScoped
+    SqlQueryPipeline pipeline) : IRegistrationService, IApplicationScoped
 {
     public async Task<(ApplicationUser? User, string? Error)> RegisterAsync(
         RegisterRequest request, CancellationToken cancellationToken)
@@ -44,7 +43,6 @@ public sealed class RegistrationService(
             return (null, roleInitializationError);
         }
 
-        using var registrationLease = await coordinator.AcquireAsync(cancellationToken);
         try
         {
             await database.ExecuteInTransactionAsync(

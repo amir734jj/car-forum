@@ -208,7 +208,7 @@ public sealed class DapperUserStore(
         var query = pipeline.Build(builder => builder.CreateInsert<UserRoleRow>()
             .Value(row => row.Id, Guid.NewGuid())
             .Value(row => row.UserId, user.Id)
-            .Value(row => row.RoleName, roleName)
+            .Value(row => row.RoleName, RoleNames.Canonicalize(roleName))
             .OnConflict().DoNothing());
         await database.ExecuteAsync(query, cancellationToken);
     }
@@ -218,7 +218,7 @@ public sealed class DapperUserStore(
     {
         var query = pipeline.Build(builder => builder.CreateDelete<UserRoleRow>()
             .Where(row => row.UserId, WhereOperator.Equal, user.Id)
-            .AndWhere(row => row.RoleName, WhereOperator.Equal, roleName));
+            .AndWhere(row => row.RoleName, WhereOperator.Equal, RoleNames.Canonicalize(roleName)));
         await database.ExecuteAsync(query, cancellationToken);
     }
 
@@ -241,7 +241,7 @@ public sealed class DapperUserStore(
         var query = pipeline.Build(builder => builder.CreateSelect<UserRoleRow>()
             .Select([row => row.UserId])
             .Where(row => row.UserId, WhereOperator.Equal, user.Id)
-            .AndWhere(row => row.RoleName, WhereOperator.Equal, roleName)
+            .AndWhere(row => row.RoleName, WhereOperator.Equal, RoleNames.Canonicalize(roleName))
             .Limit(1));
         var match = await database.ExecuteAsync(query,
             (connection, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(
@@ -255,7 +255,7 @@ public sealed class DapperUserStore(
     {
         var idsQuery = pipeline.Build(builder => builder.CreateSelect<UserRoleRow>()
             .Select([row => row.UserId])
-            .Where(row => row.RoleName, WhereOperator.Equal, roleName));
+            .Where(row => row.RoleName, WhereOperator.Equal, RoleNames.Canonicalize(roleName)));
         var ids = (await database.ExecuteAsync(idsQuery,
             (connection, transaction) => connection.QueryAsync<Guid>(
                 idsQuery.Sql, idsQuery.ToDapperParameters(cancellationToken), transaction),
