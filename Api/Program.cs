@@ -3,6 +3,7 @@ using Api;
 using Data;
 using Logic.DependencyInjection;
 using Logic.Services;
+using Logic.Serialization;
 using Api.Endpoints;
 using Api.Serialization;
 using Api.Services;
@@ -86,10 +87,19 @@ builder.Services.AddHttpClient("Nhtsa", client =>
     client.Timeout = TimeSpan.FromSeconds(15);
 }).AddTypedClient<INhtsaApi>((client, _) =>
     RestService.ForGenerated<INhtsaApi>(client, VehicleJsonContext.Default));
-builder.Services.AddHttpClient<IVehiclePhotoService, VehiclePhotoService>(client =>
+builder.Services.AddHttpClient("AutoDev", client =>
 {
     client.BaseAddress = new Uri("https://api.auto.dev/");
     client.Timeout = TimeSpan.FromSeconds(20);
+}).AddTypedClient<IAutoDevApi>((client, _) =>
+    RestService.ForGenerated<IAutoDevApi>(client, VehiclePhotoJsonContext.Default));
+builder.Services.AddHttpClient("Gravatar", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddHttpClient<IVehiclePhotoService, VehiclePhotoService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
 });
 
 builder.Services.AddCors(options =>

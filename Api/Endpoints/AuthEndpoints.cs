@@ -76,5 +76,6 @@ public static class AuthEndpoints
     private static async Task<UserResponse> ToResponseAsync(
         ApplicationUser user, UserManager<ApplicationUser> userManager) =>
         new(user.Id, user.Email ?? "", user.DisplayName,
+            $"/api/users/{user.Id}/avatar",
             await userManager.IsInRoleAsync(user, RoleNames.Admin));
 }

@@ -1,0 +1,235 @@
+@page "/users/{Id:guid}"
+@inject ForumApiClient Api
+@inject ForumAppState State
+
+<PageTitle>@(_profile?.DisplayName ?? "User profile")</PageTitle>
+
+@if (_loading)
+{
+    <div class="text-center py-5"><HxSpinner Color="ThemeColor.Primary" /></div>
+}
+else if (_profile is null)
+{
+    <div class="empty-state rounded-3 p-5 text-center">
+        <h1 class="h3">User not found</h1>
+        <HxNavLink Href="/" CssClass="d-inline p-0">Return to discussions</HxNavLink>
+    </div>
+}
+else
+{
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <HxAlert Color="ThemeColor.Danger">@_error</HxAlert>
+    }
+    <section class="d-flex align-items-center gap-3 mb-4">
+        <img class="avatar" src="@Api.ResolveApiUrl(_profile.AvatarUrl)" alt="@_profile.DisplayName" />
+        <div>
+            <h1 class="h2 mb-1">@_profile.DisplayName</h1>
+            <div class="text-body-secondary small">Member since @_profile.CreatedAt.LocalDateTime</div>
+        </div>
+    </section>
+
+    @if (IsOwner)
+    {
+        <HxCard CssClass="border-0 shadow-sm mb-4">
+            <BodyTemplate>
+                <HxCardTitle HtmlElement="h2" CssClass="h4">Your profile picture</HxCardTitle>
+                <HxInputFile Label="Profile picture"
+                             OnChange="UploadAvatarAsync"
+                             Accept="image/jpeg,image/png,image/gif,image/webp"
+                             MaxFileSize="@ImageUploadLimits.MaxFileBytes" />
+                <div class="small text-body-secondary mt-2">Upload up to 5 MB. A generated icon is used until you choose a picture.</div>
+            </BodyTemplate>
+        </HxCard>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <h2 class="h3">Posts</h2>
+            @if (_profile.Posts.Count == 0)
+            {
+                <p class="text-body-secondary">No posts yet.</p>
+            }
+            else
+            {
+                <div class="vstack gap-3 mb-4">
+                    @foreach (var post in _profile.Posts)
+                    {
+                        <HxCard>
+                            <BodyTemplate>
+                                <div class="small text-body-secondary">@post.Year @post.Make @post.Model · @post.CreatedAt.LocalDateTime</div>
+                                <h3 class="h5 mt-1">
+                                    <HxNavLink Href="@($"/posts/{post.Id}")" CssClass="p-0">@post.Title</HxNavLink>
+                                </h3>
+                                <p class="post-excerpt mb-0">@post.Body</p>
+                            </BodyTemplate>
+                        </HxCard>
+                    }
+                </div>
+            }
+
+            <h2 class="h3">Comments</h2>
+            @if (_profile.Comments.Count == 0)
+            {
+                <p class="text-body-secondary">No comments yet.</p>
+            }
+            else
+            {
+                <div class="vstack gap-3">
+                    @foreach (var comment in _profile.Comments)
+                    {
+                        <HxCard>
+                            <BodyTemplate>
+                                <div class="small text-body-secondary">@comment.CreatedAt.LocalDateTime</div>
+                                <div class="mb-2">@comment.Body</div>
+                                <HxNavLink Href="@($"/posts/{comment.PostId}")" CssClass="d-inline p-0">On @comment.PostTitle</HxNavLink>
+                            </BodyTemplate>
+                        </HxCard>
+                    }
+                </div>
+            }
+        </div>
+        <div class="col-lg-5">
+            <div class="d-flex align-items-center justify-content-between">
+                <h2 class="h3">Garage</h2>
+            </div>
+            @if (IsOwner)
+            {
+                <HxAutosuggest Label="Add a car" Placeholder="Honda Civic 2026"
+                               TItem="CarSearchResponse" TValue="CarSearchResponse"
+                               @bind-Value="_garageSelection"
+                               DataProvider="SuggestCarsAsync"
+                               TextSelector="CarLabel"
+                               ItemFromValueResolver="car => Task.FromResult(car)" MinimumLength="3" />
+                <HxButton CssClass="mt-2 mb-3" Text="Add to garage" Color="ThemeColor.Primary"
+                          Enabled="@(_garageSelection is not null && !_saving)" OnClick="AddGarageCarAsync" />
+            }
+            @if (_profile.Garage.Count == 0)
+            {
+                <div class="empty-state rounded-3 p-4 text-center">The garage is empty.</div>
+            }
+            else
+            {
+                <div class="vstack gap-3">
+                    @foreach (var car in _profile.Garage)
+                    {
+                        <HxCard ImageSrc="@Api.ResolveApiUrl(car.PhotoUrl)" ImageCssClass="post-photo"
+                                ImageAlt="@CarLabel(car.Make, car.Model, car.Year)">
+                            <BodyTemplate>
+                                <div class="d-flex justify-content-between align-items-center gap-2">
+                                    <strong>@car.Year @car.Make @car.Model</strong>
+                                    @if (IsOwner)
+                                    {
+                                        <HxButton Text="Remove" Color="ThemeColor.Danger" Outline="true"
+                                                  Size="ButtonSize.Small" OnClick="() => DeleteGarageCarAsync(car.Id)" />
+                                    }
+                                </div>
+                            </BodyTemplate>
+                        </HxCard>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private UserProfileResponse? _profile;
+    private CarSearchResponse? _garageSelection;
+    private bool _loading = true;
+    private bool _saving;
+    private string? _error;
+
+    private bool IsOwner => State.CurrentUser?.Id == Id;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        try
+        {
+            _profile = await Api.GetUserProfileAsync(Id);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task<AutosuggestDataProviderResult<CarSearchResponse>> SuggestCarsAsync(
+        AutosuggestDataProviderRequest request) =>
+        new() { Data = request.UserInput.Trim().Length < 3
+            ? []
+            : await Api.QuickSearchCarsAsync(request.UserInput) };
+
+    private static string CarLabel(CarSearchResponse car) =>
+        $"{car.Make} {car.Model} {car.Year}";
+
+    private static string CarLabel(string make, string model, int year) =>
+        $"{year} {make} {model}";
+
+    private async Task AddGarageCarAsync()
+    {
+        if (_garageSelection is null || _profile is null)
+        {
+            return;
+        }
+        _saving = true;
+        try
+        {
+            var car = await Api.AddGarageCarAsync(new AddGarageCarRequest
+            {
+                Make = _garageSelection.Make,
+                Model = _garageSelection.Model,
+                Year = _garageSelection.Year
+            });
+            _profile = _profile with { Garage = _profile.Garage.Prepend(car).ToArray() };
+            _garageSelection = null;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task DeleteGarageCarAsync(Guid carId)
+    {
+        try
+        {
+            await Api.DeleteGarageCarAsync(carId);
+            if (_profile is not null)
+            {
+                _profile = _profile with { Garage = _profile.Garage.Where(car => car.Id != carId).ToArray() };
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task UploadAvatarAsync(InputFileChangeEventArgs args)
+    {
+        try
+        {
+            await using var stream = args.File.OpenReadStream(ImageUploadLimits.MaxFileBytes);
+            await Api.UploadAvatarAsync(stream, args.File.Name, args.File.ContentType);
+            if (_profile is not null)
+            {
+                _profile = _profile with { AvatarUrl = $"/api/users/{Id}/avatar?v={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}" };
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}

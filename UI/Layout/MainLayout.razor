@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject ForumAppState State
+@inject ForumApiClient Api
 @inject NavigationManager Navigation
 
 <HxMessageBoxHost />
@@ -25,7 +26,11 @@
                 <ColorModePicker />
                 @if (State.CurrentUser is not null)
                 {
-                    <HxNavbarText CssClass="text-light small">@State.CurrentUser.DisplayName</HxNavbarText>
+                    <HxNavLink Href="@($"/users/{State.CurrentUser.Id}")"
+                               CssClass="text-light small d-flex align-items-center gap-2">
+                        <img class="avatar avatar-small" src="@Api.ResolveApiUrl(State.CurrentUser.AvatarUrl)" alt="" />
+                        @State.CurrentUser.DisplayName
+                    </HxNavLink>
                     <HxButton Text="Sign out" Color="ThemeColor.Light" Size="ButtonSize.Small"
                               Outline="true" OnClick="SignOutAsync" />
                 }

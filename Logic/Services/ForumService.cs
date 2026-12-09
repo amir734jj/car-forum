@@ -84,7 +84,8 @@ public sealed class ForumService(
         foreach (var comment in comments)
         {
             comment.Author = await GetDisplayNameAsync(comment.AuthorId, cancellationToken);
-            responses.Add(new(comment.Id, comment.Body, comment.Author, comment.CreatedAt)
+            responses.Add(new(comment.Id, comment.Body, comment.AuthorId, comment.Author,
+                UserProfileService.AvatarUrl(comment.AuthorId), comment.CreatedAt)
             {
                 Images = await images.GetAsync(id, comment.Id, cancellationToken)
             });
@@ -105,6 +106,9 @@ public sealed class ForumService(
             .Value(row => row.Year, request.Year)
             .Value(row => row.Title, request.Title.Trim())
             .Value(row => row.Body, request.Body.Trim())
+            .Value(row => row.PhotoUrl,
+                $"/api/car-photos?make={Uri.EscapeDataString(request.Make.Trim())}" +
+                $"&model={Uri.EscapeDataString(request.Model.Trim())}&year={request.Year}")
             .Value(row => row.AuthorId, userId)
             .Value(row => row.CreatedAt, DateTimeOffset.UtcNow));
         await database.ExecuteInTransactionAsync(async context =>
@@ -151,7 +155,8 @@ public sealed class ForumService(
             return result;
         }, cancellationToken);
         comment.Author = await GetDisplayNameAsync(comment.AuthorId, cancellationToken);
-        return new(comment.Id, comment.Body, comment.Author, comment.CreatedAt)
+        return new(comment.Id, comment.Body, comment.AuthorId, comment.Author,
+            UserProfileService.AvatarUrl(comment.AuthorId), comment.CreatedAt)
         {
             Images = await images.GetAsync(postId, id, cancellationToken)
         };
@@ -197,5 +202,29 @@ public sealed class ForumService(
 
     private static PostResponse Map(PostRow row) =>
         new(row.Id, row.Make, row.Model, row.Year, row.Vin, row.Title, row.Body,
-            row.PhotoUrl, row.Author, row.CreatedAt, row.CommentCount);
+            row.PhotoUrl, row.AuthorId, row.Author, UserProfileService.AvatarUrl(row.AuthorId),
+            row.CreatedAt, row.CommentCount);
+
+    public async Task<IReadOnlyList<PostResponse>> GetPostsByAuthorAsync(
+        Guid userId, CancellationToken cancellationToken)
+    {
+        var query = pipeline.Build(builder => builder.CreateSelect<PostRow>()
+            .Select([row => row.Id])
+            .Where(row => row.AuthorId, WhereOperator.Equal, userId)
+            .OrderByDescending(row => row.CreatedAt));
+        var ids = (await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QueryAsync<Guid>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken)).ToList();
+        var posts = new List<PostResponse>(ids.Count);
+        foreach (var id in ids)
+        {
+            var post = await LoadPostAsync(id, cancellationToken);
+            if (post is not null)
+            {
+                posts.Add(post);
+            }
+        }
+        return posts;
+    }
 }

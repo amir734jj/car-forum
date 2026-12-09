@@ -1,6 +1,8 @@
 using Models;
 using Migrations.Interfaces;
 using Data;
+using Data.Extensions;
+using Dapper;
 using Models.Entities;
 using SqlQueryBuilderAot.Enums;
 using SqlQueryBuilderAot.Rendering.Plans;
@@ -9,11 +11,59 @@ namespace Migrations;
 
 public sealed class DatabaseInitializer(
     DatabaseContext database,
-    SqlQueryPipeline pipeline) : MigrationBase(database), IDatabaseInitializer
+    SqlQueryPipeline pipeline) : IDatabaseInitializer
 {
-    public Task InitializeAsync(CancellationToken cancellationToken) =>
-        UpAsync(cancellationToken);
+    public async Task InitializeAsync(CancellationToken cancellationToken)
+    {
+        var migrationsTable = pipeline.Build(builder => builder.CreateTable<MigrationRow>()
+            .IfNotExists()
+            .Column(row => row.Id, ColumnType.Guid, nullable: false)
+            .Column(row => row.Version, ColumnType.BigInt, nullable: false)
+            .Column(row => row.AppliedAt, ColumnType.TimestampWithTimeZone, nullable: false)
+            .PrimaryKey(row => row.Id)
+            .Unique(row => row.Version));
+        await database.ExecuteAsync(migrationsTable, cancellationToken);
 
+        var appliedQuery = pipeline.Build(builder => builder.CreateSelect<MigrationRow>()
+            .Select([row => row.Version]));
+        var applied = (await database.ExecuteAsync(appliedQuery,
+            (connection, transaction) => connection.QueryAsync<long>(
+                appliedQuery.Sql, appliedQuery.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken)).ToHashSet();
+
+        MigrationBase[] migrations =
+        [
+            new InitialSchemaMigration(database, pipeline)
+        ];
+
+        foreach (var migration in migrations.OrderBy(item => item.Version))
+        {
+            if (applied.Contains(migration.Version))
+            {
+                continue;
+            }
+
+            await database.ExecuteInTransactionAsync(async context =>
+            {
+                foreach (var query in migration.Queries)
+                {
+                    await context.ExecuteAsync(query, cancellationToken);
+                }
+
+                var record = pipeline.Build(builder => builder.CreateInsert<MigrationRow>()
+                    .Value(row => row.Id, Guid.NewGuid())
+                    .Value(row => row.Version, migration.Version)
+                    .Value(row => row.AppliedAt, DateTimeOffset.UtcNow));
+                await context.ExecuteAsync(record, cancellationToken);
+            }, cancellationToken);
+        }
+    }
+}
+
+public sealed class InitialSchemaMigration(
+    DatabaseContext database,
+    SqlQueryPipeline pipeline) : MigrationBase(database, 20260630_000)
+{
     protected override IReadOnlyList<SqlQueryBuilderAot.Interfaces.Output.IBuiltQuery>
         BuildQueries() =>
         [
@@ -30,6 +80,7 @@ public sealed class DatabaseInitializer(
                 .Column(row => row.SecurityStamp, ColumnType.Text)
                 .Column(row => row.ConcurrencyStamp, ColumnType.Text)
                 .Column(row => row.DisplayName, ColumnType.Text, nullable: false, length: 100)
+                .Column(row => row.AvatarObjectKey, ColumnType.Text, length: 200)
                 .Column(row => row.CreatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
                 .PrimaryKey(row => row.Id)
                 .Unique(row => row.NormalizedUserName)
@@ -96,6 +147,17 @@ public sealed class DatabaseInitializer(
                 .ForeignKey<UserRow>([row => row.OwnerId], [row => row.Id])
                 .ForeignKey<PostRow>([row => row.PostId], [row => row.Id])
                 .ForeignKey<CommentRow>([row => row.CommentId], [row => row.Id])),
+            pipeline.Build(builder => builder.CreateTable<GarageCarRow>()
+                .IfNotExists()
+                .Column(row => row.Id, ColumnType.Guid, nullable: false)
+                .Column(row => row.UserId, ColumnType.Guid, nullable: false)
+                .Column(row => row.Make, ColumnType.Text, nullable: false, length: 100)
+                .Column(row => row.Model, ColumnType.Text, nullable: false, length: 100)
+                .Column(row => row.Year, ColumnType.Integer, nullable: false)
+                .Column(row => row.PhotoUrl, ColumnType.Text)
+                .Column(row => row.CreatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
+                .PrimaryKey(row => row.Id)
+                .ForeignKey<UserRow>([row => row.UserId], [row => row.Id])),
             pipeline.Build(builder => builder.CreateIndex<ImageRow>("ix_images_post")
                 .Column(row => row.PostId)
                 .Column(row => row.CommentId)
@@ -118,6 +180,10 @@ public sealed class DatabaseInitializer(
             pipeline.Build(builder => builder.CreateIndex<CommentRow>("ix_comments_post")
                 .Column(row => row.PostId)
                 .Column(row => row.CreatedAt)
+                .IfNotExists()),
+            pipeline.Build(builder => builder.CreateIndex<GarageCarRow>("ix_garage_cars_user")
+                .Column(row => row.UserId)
+                .Column(row => row.CreatedAt, SortDirection.Descending)
                 .IfNotExists()),
             SeedRole(RoleNames.User),
             SeedRole(RoleNames.Admin)

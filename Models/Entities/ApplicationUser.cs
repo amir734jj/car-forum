@@ -6,5 +6,8 @@ namespace Models.Entities;
 public sealed class ApplicationUser : IdentityUser<Guid>, IEntity
 {
     public string DisplayName { get; set; } = "";
+
+    public string? AvatarObjectKey { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

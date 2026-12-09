@@ -32,6 +32,11 @@ public interface IForumApi
         [AliasAs("model")] string? model = null,
         CancellationToken cancellationToken = default);
 
+    [Get("/api/cars/quick-search")]
+    Task<CarSearchResponse[]> QuickSearchCarsAsync(
+        [AliasAs("query")] string query,
+        CancellationToken cancellationToken = default);
+
     [Get("/api/posts")]
     Task<PostResponse[]> GetPostsAsync(
         [AliasAs("make")] string? make = null,
@@ -79,5 +84,24 @@ public interface IForumApi
     Task<IApiResponse> UpdateUserRoleAsync(
         Guid userId,
         [Body] UpdateUserRoleRequest request,
+        CancellationToken cancellationToken = default);
+
+    [Get("/api/users/{id}")]
+    Task<ApiResponse<UserProfileResponse>> GetUserProfileAsync(
+        Guid id, CancellationToken cancellationToken = default);
+
+    [Post("/api/users/me/garage")]
+    Task<GarageCarResponse> AddGarageCarAsync(
+        [Body] AddGarageCarRequest request,
+        CancellationToken cancellationToken = default);
+
+    [Delete("/api/users/me/garage/{carId}")]
+    Task<IApiResponse> DeleteGarageCarAsync(
+        Guid carId, CancellationToken cancellationToken = default);
+
+    [Multipart]
+    [Post("/api/users/me/avatar")]
+    Task<IApiResponse> UploadAvatarAsync(
+        [AliasAs("file")] StreamPart file,
         CancellationToken cancellationToken = default);
 }

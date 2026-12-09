@@ -26,7 +26,8 @@ public sealed record LoginRequest
 }
 
 /// <summary>The signed-in user's public profile.</summary>
-public sealed record UserResponse(Guid Id, string Email, string DisplayName, bool IsAdmin);
+public sealed record UserResponse(
+    Guid Id, string Email, string DisplayName, string AvatarUrl, bool IsAdmin);
 
 /// <summary>A signed-in user and bearer token returned by authentication endpoints.</summary>
 public sealed record AuthResponse(UserResponse User, string AccessToken);
@@ -69,7 +70,9 @@ public sealed record PostResponse(
     string Title,
     string Body,
     string? PhotoUrl,
+    Guid AuthorId,
     string Author,
+    string AuthorAvatarUrl,
     DateTimeOffset CreatedAt,
     int CommentCount)
 {
@@ -86,7 +89,9 @@ public sealed record PostDetailsResponse(PostResponse Post, IReadOnlyList<Commen
 public sealed record CommentResponse(
     Guid Id,
     string Body,
+    Guid AuthorId,
     string Author,
+    string AuthorAvatarUrl,
     DateTimeOffset CreatedAt)
 {
     public IReadOnlyList<ImageResponse> Images { get; init; } = [];
@@ -116,4 +121,39 @@ public sealed record AdminUserResponse(Guid Id, string Email, string DisplayName
 public sealed record UpdateUserRoleRequest
 {
     public required bool IsAdmin { get; init; }
+}
+
+/// <summary>A public user profile with forum activity and garage.</summary>
+public sealed record UserProfileResponse(
+    Guid Id,
+    string DisplayName,
+    string AvatarUrl,
+    DateTimeOffset CreatedAt,
+    IReadOnlyList<PostResponse> Posts,
+    IReadOnlyList<ProfileCommentResponse> Comments,
+    IReadOnlyList<GarageCarResponse> Garage);
+
+/// <summary>A comment shown on a user's profile with its discussion link.</summary>
+public sealed record ProfileCommentResponse(
+    Guid Id,
+    Guid PostId,
+    string PostTitle,
+    string Body,
+    DateTimeOffset CreatedAt);
+
+/// <summary>A car saved in a user's garage.</summary>
+public sealed record GarageCarResponse(
+    Guid Id, string Make, string Model, int Year, string PhotoUrl, DateTimeOffset CreatedAt);
+
+/// <summary>A car to add to the current user's garage.</summary>
+public sealed record AddGarageCarRequest
+{
+    [Required, StringLength(100)]
+    public required string Make { get; init; }
+
+    [Required, StringLength(100)]
+    public required string Model { get; init; }
+
+    [CurrentYearRange]
+    public required int Year { get; init; }
 }

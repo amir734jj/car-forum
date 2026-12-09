@@ -9,19 +9,21 @@ PostgreSQL, Dapper.AOT, ASP.NET Core Identity, and
 - `Api` exposes HTTP endpoints and composition only.
 - `Logic` contains application services and Identity stores.
 - `Data` owns the database context, Dapper parameter binding, and PostgreSQL connection creation.
-- `Migrations` owns typed database schema creation and seed migrations.
+- `Migrations` owns numbered, tracked, typed database schema creation and seed migrations.
 - `Models` contains all database entities and role constants.
 - `Shared` contains API/UI contracts.
 - `UI` is the Blazor WebAssembly client.
 
 ## Features
 
-- Search cars through the NHTSA vehicle catalog, with manufacturer suggestions
-  while typing and model suggestions for the selected manufacturer and year.
-  Autocomplete matches partial names; searches match the selected model's exact name.
+- Search the NHTSA vehicle catalog with one quick-search field such as
+  `Honda Civic 2026`, then choose from a dropdown of matching cars.
 - Browse discussions and comments without an account; sign in to create posts
   or add comments.
-- Use discussion breadcrumbs to return to the exact vehicle's discussion list or all discussions.
+- Use discussion breadcrumbs in manufacturer → model → year → discussion order.
+- Open an author profile from any post or comment to see their posts, comments,
+  generated/custom avatar, and garage.
+- Add catalog cars to a personal garage.
 - Use ASP.NET Core Identity with custom Dapper-backed stores.
 - Make the first registered account an administrator; later accounts are regular users.
 - Promote or demote users from the administration page.
@@ -30,6 +32,7 @@ PostgreSQL, Dapper.AOT, ASP.NET Core Identity, and
 - Attach up to five images (5 MB each) to a discussion or comment using Havit uploads,
   backed by private S3-compatible storage and application-proxied image URLs.
 - Store the protected Auto.dev API key in PostgreSQL-backed global configuration.
+  Vehicle photos come from matching Auto.dev listings and are cached on disk.
 - Toggle light/dark appearance with a sun/moon icon button; the default follows
   the system, and an override is saved for the browser tab's session.
 
@@ -54,7 +57,8 @@ docker compose up --build
 ```
 
 Open <http://localhost:8080>, create the first account, then open **Admin** to save
-the Auto.dev API key. Database data is persisted in a named volume.
+the Auto.dev API key. Mount `/app/data` to persist the vehicle-photo cache.
+The cache retains at most 100 photos and evicts the least recently used entries.
 
 The PostgreSQL credentials in `docker-compose.yml` are development defaults.
 Replace them for a real deployment.
@@ -69,12 +73,13 @@ SPACES_KEY=YOUR_ACCESS_KEY
 SPACES_SECRET=YOUR_SECRET_KEY
 ```
 
-Only these three variables are needed. The endpoint must include the bucket name.
-Alternatively use `https://YOUR_REGION.digitaloceanspaces.com/YOUR_BUCKET`;
-this path-style form also works with other S3-compatible HTTPS endpoints using
-the `us-east-1` signing region. A regional endpoint without a bucket is not sufficient.
+Only these three variables are needed. The application always uses the
+`car-forum` bucket, regardless of a bucket embedded in the configured endpoint.
+For DigitalOcean Spaces, use either the regional endpoint or a bucket hostname;
+the service URL is normalized to the regional endpoint.
 Use the origin endpoint, not a Spaces CDN hostname, and create the bucket in advance.
-Grant the key GetObject, PutObject and DeleteObject access to `car-forum/images/*`.
+Grant the key GetObject, PutObject and DeleteObject access to `car-forum/images/*`
+and `car-forum/avatars/*`.
 The application does not create buckets or change their access policy; keep the bucket private.
 Uploads go through the authenticated API, so browser-to-bucket CORS configuration is unnecessary.
 
@@ -83,7 +88,8 @@ Each discussion/comment accepts at most five distinct images of up to 5 MB each,
 in addition to the existing required text. Selected files upload when submitting.
 Only the uploader can attach a pending image, and each upload can be attached once.
 Attachment claims and discussion/comment creation commit in one database transaction.
-Database initialization adds the image metadata table and indexes without changing existing posts.
+Schema changes are numbered and recorded in the `migrations` table. At startup,
+only migration numbers not already present in that table are applied.
 Image data is stored in S3, not PostgreSQL or the container filesystem.
 
 Images are served by `GET /api/images/{id}`. The API reads the private object from

@@ -140,7 +140,7 @@ public sealed class AdminService(
         public string? RoleName { get; init; }
     }
 
-    [Table("asp_net_user_roles")]
+    [Table("user_roles")]
     private sealed class AdminRoleRow
     {
         [Column("user_id")]

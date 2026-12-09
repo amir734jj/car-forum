@@ -1,0 +1,177 @@
+using Logic.Interfaces;
+using Logic.Services;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Identity;
+using Models.Entities;
+using Shared;
+
+namespace Api.Endpoints;
+
+public static class UserEndpoints
+{
+    public static void MapUserEndpoints(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/users").WithTags("Users");
+
+        group.MapGet("/{id:guid}", async Task<Results<Ok<UserProfileResponse>, NotFound>> (
+            Guid id,
+            IUserProfileService profiles,
+            CancellationToken cancellationToken) =>
+        {
+            var profile = await profiles.GetAsync(id, cancellationToken);
+            return profile is null ? TypedResults.NotFound() : TypedResults.Ok(profile);
+        }).AllowAnonymous().WithSummary("Get a user's profile, activity, and garage");
+
+        group.MapGet("/{id:guid}/avatar", async Task<
+                Results<PushStreamHttpResult, FileContentHttpResult,
+                    StatusCodeHttpResult, NotFound, ProblemHttpResult>> (
+            Guid id,
+            HttpContext httpContext,
+            IImageService images,
+            IUserProfileService profiles,
+            IHttpClientFactory httpClients,
+            CancellationToken cancellationToken) =>
+        {
+            var image = await images.OpenAvatarAsync(id, cancellationToken);
+            if (image is not null)
+            {
+                httpContext.Response.Headers.CacheControl =
+                    "public, max-age=300, stale-while-revalidate=3600";
+                return TypedResults.Stream(async output =>
+                {
+                    using (image)
+                    {
+                        await image.Content.CopyToAsync(output, cancellationToken);
+                    }
+                }, image.ContentType);
+            }
+
+            var gravatarHash = await profiles.GetGravatarHashAsync(id, cancellationToken);
+            if (gravatarHash is null)
+            {
+                return TypedResults.NotFound();
+            }
+
+            var cacheTag = $"\"gravatar-{gravatarHash}\"";
+            httpContext.Response.Headers.CacheControl =
+                "public, max-age=86400, stale-while-revalidate=604800";
+            httpContext.Response.Headers.ETag = cacheTag;
+            if (httpContext.Request.Headers.IfNoneMatch.Contains(cacheTag))
+            {
+                return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+            }
+
+            using var request = new HttpRequestMessage(
+                HttpMethod.Get,
+                $"https://gravatar.com/avatar/{gravatarHash}?d=identicon&s=256");
+            request.Headers.Accept.ParseAdd(
+                $"{ImageMediaTypes.Png},{ImageMediaTypes.Jpeg}," +
+                $"{ImageMediaTypes.Webp},{ImageMediaTypes.Svg}");
+            using var response = await httpClients.CreateClient("Gravatar")
+                .SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return TypedResults.Problem(
+                    statusCode: StatusCodes.Status502BadGateway,
+                    title: "Unable to load generated avatar");
+            }
+
+            var contentType = response.Content.Headers.ContentType?.MediaType;
+            if (contentType is not (
+                ImageMediaTypes.Png or
+                ImageMediaTypes.Jpeg or
+                ImageMediaTypes.Webp or
+                ImageMediaTypes.Svg))
+            {
+                return TypedResults.Problem(
+                    statusCode: StatusCodes.Status502BadGateway,
+                    title: "Invalid generated avatar");
+            }
+
+            var content = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            return TypedResults.File(content, contentType, enableRangeProcessing: true);
+        }).AllowAnonymous().WithSummary("Get a custom or generated user avatar");
+
+        group.MapPost("/me/avatar", async Task<Results<
+                NoContent, UnauthorizedHttpResult, BadRequest<string>, ProblemHttpResult>> (
+            HttpContext context,
+            UserManager<ApplicationUser> users,
+            IImageService images,
+            CancellationToken cancellationToken) =>
+        {
+            var user = await users.GetUserAsync(context.User);
+            if (user is null)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            if (!images.IsConfigured)
+            {
+                return TypedResults.Problem(
+                    statusCode: StatusCodes.Status503ServiceUnavailable,
+                    title: "Image storage is unavailable");
+            }
+
+            var form = await context.Request.ReadFormAsync(cancellationToken);
+            if (form.Files.Count != 1 || form.Files[0].Length == 0)
+            {
+                return TypedResults.BadRequest("Send exactly one profile picture.");
+            }
+            if (form.Files[0].Length > ImageUploadLimits.MaxFileBytes)
+            {
+                return TypedResults.Problem(
+                    statusCode: StatusCodes.Status413PayloadTooLarge,
+                    title: "Image too large");
+            }
+
+            await using var stream = new MemoryStream();
+            await form.Files[0].CopyToAsync(stream, cancellationToken);
+            try
+            {
+                await images.UploadAvatarAsync(user.Id, stream.ToArray(), cancellationToken);
+            }
+            catch (ImageValidationException exception)
+            {
+                return TypedResults.BadRequest(exception.Message);
+            }
+            return TypedResults.NoContent();
+        }).RequireAuthorization().WithSummary("Upload a profile picture");
+
+        group.MapPost("/me/garage", async Task<Results<
+                Created<GarageCarResponse>, UnauthorizedHttpResult>> (
+            AddGarageCarRequest request,
+            HttpContext context,
+            UserManager<ApplicationUser> users,
+            IUserProfileService profiles,
+            CancellationToken cancellationToken) =>
+        {
+            var user = await users.GetUserAsync(context.User);
+            if (user is null)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            var car = await profiles.AddGarageCarAsync(user.Id, request, cancellationToken);
+            return TypedResults.Created($"/api/users/{user.Id}", car!);
+        }).RequireAuthorization().WithSummary("Add a car to the current user's garage");
+
+        group.MapDelete("/me/garage/{carId:guid}", async Task<Results<
+                NoContent, NotFound, UnauthorizedHttpResult>> (
+            Guid carId,
+            HttpContext context,
+            UserManager<ApplicationUser> users,
+            IUserProfileService profiles,
+            CancellationToken cancellationToken) =>
+        {
+            var user = await users.GetUserAsync(context.User);
+            if (user is null)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            return await profiles.DeleteGarageCarAsync(user.Id, carId, cancellationToken)
+                ? TypedResults.NoContent()
+                : TypedResults.NotFound();
+        }).RequireAuthorization().WithSummary("Remove a car from the current user's garage");
+    }
+}

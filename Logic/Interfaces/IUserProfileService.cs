@@ -1,0 +1,13 @@
+using Shared;
+
+namespace Logic.Interfaces;
+
+public interface IUserProfileService
+{
+    Task<UserProfileResponse?> GetAsync(Guid userId, CancellationToken cancellationToken);
+    Task<string?> GetGravatarHashAsync(Guid userId, CancellationToken cancellationToken);
+    Task<GarageCarResponse?> AddGarageCarAsync(
+        Guid userId, AddGarageCarRequest request, CancellationToken cancellationToken);
+    Task<bool> DeleteGarageCarAsync(
+        Guid userId, Guid carId, CancellationToken cancellationToken);
+}

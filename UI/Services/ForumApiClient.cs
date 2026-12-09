@@ -1,10 +1,16 @@
 using System.Net;
 using Refit;
 using Shared;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Configuration;
 
 namespace UI.Services;
 
-public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
+public sealed class ForumApiClient(
+    IForumApi api,
+    AccessTokenStore tokens,
+    IConfiguration configuration,
+    NavigationManager navigation)
 {
     public async Task<UserResponse?> GetCurrentUserAsync(
         CancellationToken cancellationToken = default)
@@ -42,6 +48,10 @@ public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
         string make, int year, string? model = null,
         CancellationToken cancellationToken = default) =>
         api.SearchCarsAsync(make, year, model, cancellationToken);
+
+    public Task<CarSearchResponse[]> QuickSearchCarsAsync(
+        string query, CancellationToken cancellationToken = default) =>
+        api.QuickSearchCarsAsync(query, cancellationToken);
 
     public Task<PostResponse[]> GetPostsAsync(
         string? make = null, string? model = null, int? year = null) =>
@@ -94,6 +104,34 @@ public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
             userId, new UpdateUserRoleRequest { IsAdmin = isAdmin });
         await response.EnsureSuccessfulAsync();
     }
+
+    public async Task<UserProfileResponse?> GetUserProfileAsync(
+        Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await api.GetUserProfileAsync(id, cancellationToken);
+        return response.StatusCode == HttpStatusCode.NotFound ? null : response.Content;
+    }
+
+    public Task<GarageCarResponse> AddGarageCarAsync(AddGarageCarRequest request) =>
+        api.AddGarageCarAsync(request);
+
+    public async Task DeleteGarageCarAsync(Guid carId)
+    {
+        using var response = await api.DeleteGarageCarAsync(carId);
+        await response.EnsureSuccessfulAsync();
+    }
+
+    public async Task UploadAvatarAsync(
+        Stream stream, string fileName, string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        var file = new StreamPart(stream, fileName, contentType);
+        using var response = await api.UploadAvatarAsync(file, cancellationToken);
+        await response.EnsureSuccessfulAsync();
+    }
+
+    public string ResolveApiUrl(string url) =>
+        new Uri(new Uri(configuration["ApiBaseUrl"] ?? navigation.BaseUri), url).AbsoluteUri;
 }
 
 public sealed class ForumAppState(ForumApiClient api)

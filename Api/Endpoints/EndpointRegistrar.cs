@@ -42,6 +42,20 @@ public sealed class ImageEndpointRegistrar : IEndpointRegistrar
         ImageEndpoints.MapImageEndpoints(endpoints);
 }
 
+[Endpoint]
+public sealed class BrandingEndpointRegistrar : IEndpointRegistrar
+{
+    public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>
+        BrandingEndpoints.MapBrandingEndpoints(endpoints);
+}
+
+[Endpoint]
+public sealed class UserEndpointRegistrar : IEndpointRegistrar
+{
+    public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>
+        UserEndpoints.MapUserEndpoints(endpoints);
+}
+
 public static partial class EndpointExtensions
 {
     [ScanForTypes(

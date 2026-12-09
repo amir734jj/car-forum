@@ -52,6 +52,68 @@ public sealed class ImageService(
         return new(id, ImageUrl(id));
     }
 
+    public async Task UploadAvatarAsync(
+        Guid ownerId, byte[] content, CancellationToken cancellationToken)
+    {
+        if (content.Length == 0 || content.LongLength > ImageUploadLimits.MaxFileBytes)
+        {
+            throw new ImageValidationException("Profile pictures must be between 1 byte and 5 MB.");
+        }
+
+        var (contentType, extension) = Identify(content);
+        var key = $"car-forum/avatars/{ownerId:N}-{Guid.NewGuid():N}.{extension}";
+        var previousQuery = pipeline.Build(builder => builder.CreateSelect<UserRow>()
+            .Select([row => row.AvatarObjectKey])
+            .Where(row => row.Id, WhereOperator.Equal, ownerId));
+        var previousKey = await database.ExecuteAsync(previousQuery,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<string?>(
+                previousQuery.Sql, previousQuery.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
+
+        await using var stream = new MemoryStream(content, writable: false);
+        await storage.UploadAsync(key, stream, contentType, cancellationToken);
+        var update = pipeline.Build(builder => builder.CreateUpdate<UserRow>()
+            .Set(row => row.AvatarObjectKey, key)
+            .Where(row => row.Id, WhereOperator.Equal, ownerId));
+        try
+        {
+            await database.ExecuteAsync(update, cancellationToken);
+        }
+        catch
+        {
+            try
+            {
+                await storage.DeleteAsync(key, CancellationToken.None);
+            }
+            catch (Exception cleanupException)
+            {
+                logger.LogError(cleanupException,
+                    "Unable to remove unreferenced avatar object {ObjectKey}.", key);
+            }
+            throw;
+        }
+
+        if (!string.IsNullOrWhiteSpace(previousKey))
+        {
+            await storage.DeleteAsync(previousKey, cancellationToken);
+        }
+    }
+
+    public async Task<ImageContent?> OpenAvatarAsync(
+        Guid userId, CancellationToken cancellationToken)
+    {
+        var query = pipeline.Build(builder => builder.CreateSelect<UserRow>()
+            .Select([row => row.AvatarObjectKey])
+            .Where(row => row.Id, WhereOperator.Equal, userId));
+        var key = await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<string?>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
+        return string.IsNullOrWhiteSpace(key)
+            ? null
+            : await storage.OpenReadAsync(key, cancellationToken);
+    }
+
     public async Task<ImageContent?> OpenReadAsync(Guid id, CancellationToken cancellationToken)
     {
         var query = pipeline.Build(builder => builder.CreateSelect<ImageRow>()
@@ -190,10 +252,10 @@ public sealed class ImageService(
         var format = ImageFormatInspector.DetermineFileFormat(stream);
         return format?.MediaType switch
         {
-            "image/jpeg" => ("image/jpeg", "jpg"),
-            "image/png" => ("image/png", "png"),
-            "image/gif" => ("image/gif", "gif"),
-            "image/webp" => ("image/webp", "webp"),
+            ImageMediaTypes.Jpeg => (ImageMediaTypes.Jpeg, "jpg"),
+            ImageMediaTypes.Png => (ImageMediaTypes.Png, "png"),
+            ImageMediaTypes.Gif => (ImageMediaTypes.Gif, "gif"),
+            ImageMediaTypes.Webp => (ImageMediaTypes.Webp, "webp"),
             _ => throw new ImageValidationException("Only JPEG, PNG, GIF and WebP images are supported.")
         };
     }
