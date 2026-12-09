@@ -1,5 +1,4 @@
 using Data;
-using Data.Extensions;
 using System.Security.Cryptography;
 using System.Text;
 using Logic.DependencyInjection;
@@ -7,64 +6,54 @@ using Logic.Interfaces;
 using Models.Entities;
 using Shared;
 using SqlQueryBuilderAot.Enums;
-using SqlQueryBuilderAot.Rendering.Plans;
 
 namespace Logic.Services;
 
 public sealed class UserProfileService(
     DatabaseContext database,
     IForumService forum,
-    IImageService images,
-    SqlQueryPipeline pipeline) : IUserProfileService, IApplicationScoped
+    IImageService images) : IUserProfileService, IApplicationScoped
 {
     public async Task<UserProfileResponse?> GetAsync(
         Guid userId, Guid? currentUserId, CancellationToken cancellationToken)
     {
-        var userQuery = pipeline.Build(builder => builder.CreateSelect<UserRow>()
+        var userQuery = database.Build(builder => builder.CreateSelect<UserRow>()
             .SelectAll()
             .Where(row => row.Id, WhereOperator.Equal, userId));
-        var user = await database.ExecuteAsync(userQuery,
-            (connection, transaction) => connection.QuerySingleOrDefaultAsync<UserRow>(
-                userQuery.Sql, userQuery.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken);
+        var user = await database.Query(userQuery, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<UserRow>(sql, parameters, transaction));
         if (user is null)
         {
             return null;
         }
 
         var posts = await forum.GetPostsByAuthorAsync(userId, currentUserId, cancellationToken);
-        var commentQuery = pipeline.Build(builder => builder.CreateSelect<CommentRow>()
+        var commentQuery = database.Build(builder => builder.CreateSelect<CommentRow>()
             .Select(row => row.Id, row => row.PostId, row => row.Body, row => row.CreatedAt)
             .Where(row => row.AuthorId, WhereOperator.Equal, userId)
             .OrderByDescending(row => row.CreatedAt));
-        var comments = (await database.ExecuteAsync(commentQuery,
-            (connection, transaction) => connection.QueryAsync<CommentRow>(
-                commentQuery.Sql, commentQuery.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken)).ToList();
+        var comments = (await database.Query(commentQuery, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<CommentRow>(sql, parameters, transaction))).ToList();
         var activity = new List<ProfileCommentResponse>(comments.Count);
         foreach (var comment in comments)
         {
-            var postQuery = pipeline.Build(builder => builder.CreateSelect<PostRow>()
+            var postQuery = database.Build(builder => builder.CreateSelect<PostRow>()
                 .Select([row => row.Title])
                 .Where(row => row.Id, WhereOperator.Equal, comment.PostId));
-            var title = await database.ExecuteAsync(postQuery,
-                (connection, transaction) => connection.QuerySingleOrDefaultAsync<string>(
-                    postQuery.Sql, postQuery.ToDapperParameters(cancellationToken), transaction),
-                cancellationToken);
+            var title = await database.Query(postQuery, cancellationToken)
+                .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<string>(sql, parameters, transaction));
             if (title is not null)
             {
                 activity.Add(new(comment.Id, comment.PostId, title, comment.Body, comment.CreatedAt));
             }
         }
 
-        var garageQuery = pipeline.Build(builder => builder.CreateSelect<GarageCarRow>()
+        var garageQuery = database.Build(builder => builder.CreateSelect<GarageCarRow>()
             .SelectAll()
             .Where(row => row.UserId, WhereOperator.Equal, userId)
             .OrderByDescending(row => row.CreatedAt));
-        var garage = (await database.ExecuteAsync(garageQuery,
-            (connection, transaction) => connection.QueryAsync<GarageCarRow>(
-                garageQuery.Sql, garageQuery.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken)).Select(MapGarage).ToArray();
+        var garage = (await database.Query(garageQuery, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<GarageCarRow>(sql, parameters, transaction))).Select(MapGarage).ToArray();
 
         return new(
             user.Id, user.DisplayName, user.Bio ?? "", AvatarUrl(user.Id),
@@ -74,7 +63,7 @@ public sealed class UserProfileService(
     public async Task<UserProfileResponse?> UpdateAsync(
         Guid userId, UpdateProfileRequest request, CancellationToken cancellationToken)
     {
-        var query = pipeline.Build(builder => builder.CreateUpdate<UserRow>()
+        var query = database.Build(builder => builder.CreateUpdate<UserRow>()
             .Set(row => row.DisplayName, request.DisplayName.Trim())
             .Set(row => row.Bio, request.Bio.Trim())
             .Where(row => row.Id, WhereOperator.Equal, userId));
@@ -89,13 +78,11 @@ public sealed class UserProfileService(
     public async Task<string?> GetGravatarHashAsync(
         Guid userId, CancellationToken cancellationToken)
     {
-        var query = pipeline.Build(builder => builder.CreateSelect<UserRow>()
+        var query = database.Build(builder => builder.CreateSelect<UserRow>()
             .Select([row => row.Email])
             .Where(row => row.Id, WhereOperator.Equal, userId));
-        var email = await database.ExecuteAsync(query,
-            (connection, transaction) => connection.QuerySingleOrDefaultAsync<string?>(
-                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken);
+        var email = await database.Query(query, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<string?>(sql, parameters, transaction));
         if (string.IsNullOrWhiteSpace(email))
         {
             return null;
@@ -120,7 +107,7 @@ public sealed class UserProfileService(
                        $"&model={Uri.EscapeDataString(request.Model.Trim())}&year={request.Year}",
             CreatedAt = DateTimeOffset.UtcNow
         };
-        var query = pipeline.Build(builder => builder.CreateInsert<GarageCarRow>()
+        var query = database.Build(builder => builder.CreateInsert<GarageCarRow>()
             .Value(car => car.Id, row.Id)
             .Value(car => car.UserId, row.UserId)
             .Value(car => car.Make, row.Make)
@@ -136,7 +123,7 @@ public sealed class UserProfileService(
         Guid userId, Guid carId, CancellationToken cancellationToken)
     {
         await images.DeleteGaragePhotoAsync(userId, carId, cancellationToken);
-        var query = pipeline.Build(builder => builder.CreateDelete<GarageCarRow>()
+        var query = database.Build(builder => builder.CreateDelete<GarageCarRow>()
             .Where(row => row.Id, WhereOperator.Equal, carId)
             .AndWhere(row => row.UserId, WhereOperator.Equal, userId));
         return await database.ExecuteAsync(query, cancellationToken) == 1;

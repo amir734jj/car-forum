@@ -1,14 +1,12 @@
 using Models;
 using Npgsql;
 using Data;
-using Data.Extensions;
 using Logic.DependencyInjection;
 using Shared;
 using Logic.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Models.Entities;
 using SqlQueryBuilderAot.Enums;
-using SqlQueryBuilderAot.Rendering.Plans;
 
 namespace Logic.Services;
 
@@ -16,8 +14,7 @@ public sealed class RegistrationService(
     DatabaseContext database,
     ILookupNormalizer normalizer,
     IPasswordHasher<ApplicationUser> passwordHasher,
-    RoleManager<ApplicationRole> roleManager,
-    SqlQueryPipeline pipeline) : IRegistrationService, IApplicationScoped
+    RoleManager<ApplicationRole> roleManager) : IRegistrationService, IApplicationScoped
 {
     public async Task<(ApplicationUser? User, string? Error)> RegisterAsync(
         RegisterRequest request, CancellationToken cancellationToken)
@@ -48,17 +45,13 @@ public sealed class RegistrationService(
             await database.ExecuteInTransactionAsync(
                 async context =>
                 {
-                    var firstUserQuery = pipeline.Build(builder =>
+                    var firstUserQuery = database.Build(builder =>
                         builder.CreateSelect<UserRow>()
                             .Select([row => row.Id]).Limit(1));
-                    var firstUser =
-                        await context.ExecuteAsync(firstUserQuery,
-                            (connection, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(
-                                firstUserQuery.Sql, firstUserQuery.ToDapperParameters(cancellationToken),
-                                transaction),
-                            cancellationToken) is null;
+                    var firstUser = await context.Query(firstUserQuery, cancellationToken)
+                        .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(sql, parameters, transaction)) is null;
 
-                    var insertUser = pipeline.Build(builder =>
+                    var insertUser = database.Build(builder =>
                         builder.CreateInsert<UserRow>()
                             .Value(row => row.Id, user.Id)
                             .Value(row => row.UserName, user.UserName)
@@ -77,7 +70,7 @@ public sealed class RegistrationService(
 
                     var assignedRole =
                         firstUser ? RoleNames.Admin : RoleNames.User;
-                    var insertRole = pipeline.Build(builder =>
+                    var insertRole = database.Build(builder =>
                         builder.CreateInsert<UserRoleRow>()
                             .Value(row => row.Id, Guid.NewGuid())
                             .Value(row => row.UserId, user.Id)

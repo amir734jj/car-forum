@@ -202,15 +202,34 @@ a:focus-visible {
     align-items: center;
 }
 
-img.post-photo,
-.card-img-top.post-photo {
+.post-heading {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.post-heading-content {
     min-width: 0;
-    min-height: 0;
-    width: 100% !important;
-    height: 220px !important;
-    max-height: 220px !important;
-    aspect-ratio: 16 / 7;
+}
+
+img.post-photo {
+    flex: 0 0 auto;
+    width: 144px;
+    height: 88px;
+    border-radius: .5rem;
     object-fit: cover;
+}
+
+@media (max-width: 575.98px) {
+    .post-heading {
+        gap: .75rem;
+    }
+
+    img.post-photo {
+        width: 104px;
+        height: 72px;
+    }
 }
 
 img.post-hero-photo,

@@ -1,25 +1,22 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using Data;
-using Data.Extensions;
 using Logic.DependencyInjection;
 using Models;
 using Shared;
 using Logic.Interfaces;
 using Models.Entities;
 using SqlQueryBuilderAot.Enums;
-using SqlQueryBuilderAot.Rendering.Plans;
 
 namespace Logic.Services;
 
 public sealed class AdminService(
     DatabaseContext database,
-    IImageService images,
-    SqlQueryPipeline pipeline) : IAdminService, IApplicationScoped
+    IImageService images) : IAdminService, IApplicationScoped
 {
     public async Task<IReadOnlyList<AdminUserResponse>> GetUsersAsync(
         CancellationToken cancellationToken)
     {
-        var usersQuery = pipeline.Build(builder => builder.CreateSelect<UserRow>()
+        var usersQuery = database.Build(builder => builder.CreateSelect<UserRow>()
             .Select(
                 user => user.Id,
                 user => user.Email,
@@ -38,10 +35,8 @@ public sealed class AdminService(
             .Select<AdminRoleRow>(role => role.RoleName)
             .OrderBy(user => user.CreatedAt));
 
-        var users = (await database.ExecuteAsync(usersQuery,
-            (connection, transaction) => connection.QueryAsync<AdminUserRow>(
-                usersQuery.Sql, usersQuery.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken)).ToList();
+        var users = (await database.Query(usersQuery, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<AdminUserRow>(sql, parameters, transaction))).ToList();
         var result = new List<AdminUserResponse>(users.Count);
         foreach (var user in users)
         {
@@ -68,21 +63,19 @@ public sealed class AdminService(
         return await database.ExecuteInTransactionAsync(
             async context =>
             {
-                var existsQuery = pipeline.Build(builder =>
+                var existsQuery = database.Build(builder =>
                     builder.CreateSelect<UserRow>()
                         .Select([row => row.Id])
                         .Where(row => row.Id, WhereOperator.Equal, userId)
                         .Limit(1));
-                var exists = await context.ExecuteAsync(existsQuery,
-                    (connection, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(
-                        existsQuery.Sql, existsQuery.ToDapperParameters(cancellationToken), transaction),
-                    cancellationToken);
+                var exists = await context.Query(existsQuery, cancellationToken)
+                    .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(sql, parameters, transaction));
                 if (exists is null)
                 {
                     return false;
                 }
 
-                var removeRole = pipeline.Build(builder =>
+                var removeRole = database.Build(builder =>
                     builder.CreateDelete<UserRoleRow>()
                         .Where(row => row.UserId, WhereOperator.Equal, userId)
                         .AndWhere(
@@ -90,7 +83,7 @@ public sealed class AdminService(
                             WhereOperator.In,
                             new[] { RoleNames.Admin, RoleNames.User }));
                 await context.ExecuteAsync(removeRole, cancellationToken);
-                var addRole = pipeline.Build(builder =>
+                var addRole = database.Build(builder =>
                     builder.CreateInsert<UserRoleRow>()
                         .Value(row => row.Id, Guid.NewGuid())
                         .Value(row => row.UserId, userId)
@@ -111,33 +104,29 @@ public sealed class AdminService(
             async context =>
             {
                 await images.ScheduleDeletionAsync(context, postId, null, cancellationToken);
-                var commentIdsQuery = pipeline.Build(builder =>
+                var commentIdsQuery = database.Build(builder =>
                     builder.CreateSelect<CommentRow>()
                         .Select([row => row.Id])
                         .Where(row => row.PostId, WhereOperator.Equal, postId));
-                var commentIds = (await context.ExecuteAsync(commentIdsQuery,
-                    (connection, transaction) => connection.QueryAsync<Guid>(
-                        commentIdsQuery.Sql,
-                        commentIdsQuery.ToDapperParameters(cancellationToken),
-                        transaction),
-                    cancellationToken)).ToArray();
+                var commentIds = (await context.Query(commentIdsQuery, cancellationToken)
+                    .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<Guid>(sql, parameters, transaction))).ToArray();
                 if (commentIds.Length > 0)
                 {
-                    var deleteCommentLikes = pipeline.Build(builder =>
+                    var deleteCommentLikes = database.Build(builder =>
                         builder.CreateDelete<CommentLikeRow>()
                             .Where(row => row.CommentId, WhereOperator.In, commentIds));
                     await context.ExecuteAsync(deleteCommentLikes, cancellationToken);
                 }
-                var deletePostLikes = pipeline.Build(builder =>
+                var deletePostLikes = database.Build(builder =>
                     builder.CreateDelete<PostLikeRow>()
                         .Where(row => row.PostId, WhereOperator.Equal, postId));
                 await context.ExecuteAsync(deletePostLikes, cancellationToken);
-                var deleteComments = pipeline.Build(builder =>
+                var deleteComments = database.Build(builder =>
                     builder.CreateDelete<CommentRow>()
                         .Where(row => row.PostId, WhereOperator.Equal, postId));
                 await context.ExecuteAsync(deleteComments, cancellationToken);
 
-                var deletePost = pipeline.Build(builder =>
+                var deletePost = database.Build(builder =>
                     builder.CreateDelete<PostRow>()
                         .Where(row => row.Id, WhereOperator.Equal, postId));
                 return await context.ExecuteAsync(deletePost, cancellationToken) > 0;
@@ -151,11 +140,11 @@ public sealed class AdminService(
         return await database.ExecuteInTransactionAsync(async context =>
         {
             await images.ScheduleDeletionAsync(context, null, commentId, cancellationToken);
-            var deleteLikes = pipeline.Build(builder =>
+            var deleteLikes = database.Build(builder =>
                 builder.CreateDelete<CommentLikeRow>()
                     .Where(row => row.CommentId, WhereOperator.Equal, commentId));
             await context.ExecuteAsync(deleteLikes, cancellationToken);
-            var query = pipeline.Build(builder =>
+            var query = database.Build(builder =>
                 builder.CreateDelete<CommentRow>()
                     .Where(row => row.Id, WhereOperator.Equal, commentId));
             return await context.ExecuteAsync(query, cancellationToken) > 0;

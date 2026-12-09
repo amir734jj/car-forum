@@ -103,15 +103,22 @@ else
         @foreach (var post in _posts)
         {
             <article>
-                <HxCard CssClass="border-0 shadow-sm overflow-hidden"
-                        ImageSrc="@(string.IsNullOrWhiteSpace(post.PhotoUrl) ? null : Api.ResolveApiUrl(post.PhotoUrl))"
-                        ImageWidth="640" ImageHeight="220"
-                        ImageCssClass="post-photo" ImageAlt="@CarLabel(post.Make, post.Model, post.Year)">
+                <HxCard CssClass="border-0 shadow-sm overflow-hidden">
                     <BodyTemplate>
-                        <div class="small text-primary-emphasis fw-semibold">@post.Year @post.Make @post.Model</div>
-                        <HxCardTitle HtmlElement="h3" CssClass="h5 mt-1">
-                            <HxNavLink Href="@($"/posts/{post.Id}")" CssClass="post-title p-0">@post.Title</HxNavLink>
-                        </HxCardTitle>
+                        <div class="post-heading">
+                            @if (!string.IsNullOrWhiteSpace(post.PhotoUrl))
+                            {
+                                <img class="post-photo"
+                                     src="@Api.ResolveApiUrl(post.PhotoUrl)"
+                                     alt="@CarLabel(post.Make, post.Model, post.Year)" />
+                            }
+                            <div class="post-heading-content">
+                                <div class="small text-primary-emphasis fw-semibold">@post.Year @post.Make @post.Model</div>
+                                <HxCardTitle HtmlElement="h3" CssClass="h5 mt-1 mb-0">
+                                    <HxNavLink Href="@($"/posts/{post.Id}")" CssClass="post-title p-0">@post.Title</HxNavLink>
+                                </HxCardTitle>
+                            </div>
+                        </div>
                         <HxCardText CssClass="text-body-secondary post-excerpt">@post.Body</HxCardText>
                         <ImageGallery Images="@post.Images" />
                         <div class="discussion-footer small text-body-secondary">

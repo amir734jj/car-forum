@@ -1,5 +1,4 @@
 using Data;
-using Data.Extensions;
 using FileSignatures;
 using FileSignatures.Formats;
 using Logic.DependencyInjection;
@@ -8,13 +7,11 @@ using Microsoft.Extensions.Logging;
 using Models.Entities;
 using Shared;
 using SqlQueryBuilderAot.Enums;
-using SqlQueryBuilderAot.Rendering.Plans;
 
 namespace Logic.Services;
 
 public sealed class ImageService(
     DatabaseContext database,
-    SqlQueryPipeline pipeline,
     IImageObjectStorage storage,
     ILogger<ImageService> logger) : IImageService, IApplicationScoped
 {
@@ -39,7 +36,7 @@ public sealed class ImageService(
         var id = Guid.NewGuid();
         var key = $"car-forum/images/{id:N}.{extension}";
         var now = DateTimeOffset.UtcNow;
-        var query = pipeline.Build(builder => builder.CreateInsert<ImageRow>()
+        var query = database.Build(builder => builder.CreateInsert<ImageRow>()
             .Value(row => row.Id, id)
             .Value(row => row.OwnerId, ownerId)
             .Value(row => row.ObjectKey, key)
@@ -54,7 +51,7 @@ public sealed class ImageService(
         }
         catch
         {
-            var delete = pipeline.Build(builder => builder.CreateDelete<ImageRow>()
+            var delete = database.Build(builder => builder.CreateDelete<ImageRow>()
                 .Where(row => row.Id, WhereOperator.Equal, id));
             await database.ExecuteAsync(delete, CancellationToken.None);
             throw;
@@ -72,17 +69,15 @@ public sealed class ImageService(
 
         var (contentType, extension) = Identify(content);
         var key = $"car-forum/avatars/{ownerId:N}-{Guid.NewGuid():N}.{extension}";
-        var previousQuery = pipeline.Build(builder => builder.CreateSelect<UserRow>()
+        var previousQuery = database.Build(builder => builder.CreateSelect<UserRow>()
             .Select([row => row.AvatarObjectKey])
             .Where(row => row.Id, WhereOperator.Equal, ownerId));
-        var previousKey = await database.ExecuteAsync(previousQuery,
-            (connection, transaction) => connection.QuerySingleOrDefaultAsync<string?>(
-                previousQuery.Sql, previousQuery.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken);
+        var previousKey = await database.Query(previousQuery, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<string?>(sql, parameters, transaction));
 
         await using var stream = new MemoryStream(content, writable: false);
         await storage.UploadAsync(key, stream, contentType, cancellationToken);
-        var update = pipeline.Build(builder => builder.CreateUpdate<UserRow>()
+        var update = database.Build(builder => builder.CreateUpdate<UserRow>()
             .Set(row => row.AvatarObjectKey, key)
             .Where(row => row.Id, WhereOperator.Equal, ownerId));
         try
@@ -112,13 +107,11 @@ public sealed class ImageService(
     public async Task<ImageContent?> OpenAvatarAsync(
         Guid userId, CancellationToken cancellationToken)
     {
-        var query = pipeline.Build(builder => builder.CreateSelect<UserRow>()
+        var query = database.Build(builder => builder.CreateSelect<UserRow>()
             .Select([row => row.AvatarObjectKey])
             .Where(row => row.Id, WhereOperator.Equal, userId));
-        var key = await database.ExecuteAsync(query,
-            (connection, transaction) => connection.QuerySingleOrDefaultAsync<string?>(
-                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken);
+        var key = await database.Query(query, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<string?>(sql, parameters, transaction));
         return string.IsNullOrWhiteSpace(key)
             ? null
             : await storage.OpenReadAsync(key, cancellationToken);
@@ -132,23 +125,19 @@ public sealed class ImageService(
             throw new ImageValidationException("Garage pictures must be between 1 byte and 5 MB.");
         }
 
-        var existingQuery = pipeline.Build(builder => builder.CreateSelect<GarageCarRow>()
+        var existingQuery = database.Build(builder => builder.CreateSelect<GarageCarRow>()
             .Select([row => row.CustomPhotoObjectKey])
             .Where(row => row.Id, WhereOperator.Equal, carId)
             .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
-        var previousKey = await database.ExecuteAsync(existingQuery,
-            (connection, transaction) => connection.QuerySingleOrDefaultAsync<string?>(
-                existingQuery.Sql, existingQuery.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken);
+        var previousKey = await database.Query(existingQuery, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<string?>(sql, parameters, transaction));
 
-        var ownershipQuery = pipeline.Build(builder => builder.CreateSelect<GarageCarRow>()
+        var ownershipQuery = database.Build(builder => builder.CreateSelect<GarageCarRow>()
             .Select([row => row.Id])
             .Where(row => row.Id, WhereOperator.Equal, carId)
             .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
-        var ownsCar = await database.ExecuteAsync(ownershipQuery,
-            (connection, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(
-                ownershipQuery.Sql, ownershipQuery.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken);
+        var ownsCar = await database.Query(ownershipQuery, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(sql, parameters, transaction));
         if (ownsCar is null)
         {
             throw new ImageValidationException("The garage car was not found.");
@@ -159,7 +148,7 @@ public sealed class ImageService(
         await using var stream = new MemoryStream(content, writable: false);
         await storage.UploadAsync(key, stream, contentType, cancellationToken);
 
-        var update = pipeline.Build(builder => builder.CreateUpdate<GarageCarRow>()
+        var update = database.Build(builder => builder.CreateUpdate<GarageCarRow>()
             .Set(row => row.CustomPhotoObjectKey, key)
             .Where(row => row.Id, WhereOperator.Equal, carId)
             .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
@@ -182,13 +171,11 @@ public sealed class ImageService(
     public async Task<ImageContent?> OpenGaragePhotoAsync(
         Guid carId, CancellationToken cancellationToken)
     {
-        var query = pipeline.Build(builder => builder.CreateSelect<GarageCarRow>()
+        var query = database.Build(builder => builder.CreateSelect<GarageCarRow>()
             .Select([row => row.CustomPhotoObjectKey])
             .Where(row => row.Id, WhereOperator.Equal, carId));
-        var key = await database.ExecuteAsync(query,
-            (connection, transaction) => connection.QuerySingleOrDefaultAsync<string?>(
-                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken);
+        var key = await database.Query(query, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<string?>(sql, parameters, transaction));
         return string.IsNullOrWhiteSpace(key)
             ? null
             : await storage.OpenReadAsync(key, cancellationToken);
@@ -197,20 +184,18 @@ public sealed class ImageService(
     public async Task<bool> DeleteGaragePhotoAsync(
         Guid ownerId, Guid carId, CancellationToken cancellationToken)
     {
-        var query = pipeline.Build(builder => builder.CreateSelect<GarageCarRow>()
+        var query = database.Build(builder => builder.CreateSelect<GarageCarRow>()
             .Select([row => row.CustomPhotoObjectKey])
             .Where(row => row.Id, WhereOperator.Equal, carId)
             .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
-        var key = await database.ExecuteAsync(query,
-            (connection, transaction) => connection.QuerySingleOrDefaultAsync<string?>(
-                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken);
+        var key = await database.Query(query, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<string?>(sql, parameters, transaction));
         if (string.IsNullOrWhiteSpace(key))
         {
             return false;
         }
 
-        var update = pipeline.Build(builder => builder.CreateUpdate<GarageCarRow>()
+        var update = database.Build(builder => builder.CreateUpdate<GarageCarRow>()
             .Set(row => row.CustomPhotoObjectKey, null)
             .Where(row => row.Id, WhereOperator.Equal, carId)
             .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
@@ -221,13 +206,11 @@ public sealed class ImageService(
 
     public async Task<ImageContent?> OpenReadAsync(Guid id, CancellationToken cancellationToken)
     {
-        var query = pipeline.Build(builder => builder.CreateSelect<ImageRow>()
+        var query = database.Build(builder => builder.CreateSelect<ImageRow>()
             .Select(row => row.ObjectKey, row => row.PostId, row => row.ExpiresAt)
             .Where(row => row.Id, WhereOperator.Equal, id));
-        var row = await database.ExecuteAsync(query,
-            (connection, transaction) => connection.QuerySingleOrDefaultAsync<ImageRow>(
-                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken);
+        var row = await database.Query(query, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<ImageRow>(sql, parameters, transaction));
         if (row is null || row.PostId is null || row.ExpiresAt is not null)
         {
             return null;
@@ -254,7 +237,7 @@ public sealed class ImageService(
         foreach (var id in imageIds)
         {
             var now = DateTimeOffset.UtcNow;
-            var query = pipeline.Build(builder => builder.CreateUpdate<ImageRow>()
+            var query = database.Build(builder => builder.CreateUpdate<ImageRow>()
                 .Set(row => row.PostId, postId)
                 .Set(row => row.CommentId, commentId)
                 .Set(row => row.ExpiresAt, null)
@@ -271,7 +254,7 @@ public sealed class ImageService(
     public async Task<IReadOnlyList<ImageResponse>> GetAsync(
         Guid postId, Guid? commentId, CancellationToken cancellationToken)
     {
-        var query = pipeline.Build(builder =>
+        var query = database.Build(builder =>
         {
             var select = builder.CreateSelect<ImageRow>()
                 .Select([row => row.Id])
@@ -281,10 +264,8 @@ public sealed class ImageService(
                     : select.AndWhere(row => row.CommentId, WhereOperator.IsNull))
                 .OrderBy(row => row.CreatedAt);
         });
-        var rows = await database.ExecuteAsync(query,
-            (connection, transaction) => connection.QueryAsync<ImageRow>(
-                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken);
+        var rows = await database.Query(query, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<ImageRow>(sql, parameters, transaction));
         return rows.Select(row => new ImageResponse(row.Id, ImageUrl(row.Id))).ToArray();
     }
 
@@ -300,7 +281,7 @@ public sealed class ImageService(
         }
 
         var now = DateTimeOffset.UtcNow;
-        var query = pipeline.Build(builder =>
+        var query = database.Build(builder =>
         {
             var update = builder.CreateUpdate<ImageRow>()
                 .Set(row => row.PostId, null)
@@ -321,21 +302,19 @@ public sealed class ImageService(
         }
 
         var now = DateTimeOffset.UtcNow;
-        var query = pipeline.Build(builder => builder.CreateSelect<ImageRow>()
+        var query = database.Build(builder => builder.CreateSelect<ImageRow>()
             .Select(row => row.Id, row => row.ObjectKey)
             .Where(row => row.ExpiresAt, WhereOperator.LessThanOrEqual, now)
             .OrderBy(row => row.ExpiresAt)
             .Limit(100));
-        var rows = await database.ExecuteAsync(query,
-            (connection, transaction) => connection.QueryAsync<ImageRow>(
-                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken);
+        var rows = await database.Query(query, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<ImageRow>(sql, parameters, transaction));
         foreach (var row in rows)
         {
             try
             {
                 await storage.DeleteAsync(row.ObjectKey, cancellationToken);
-                var delete = pipeline.Build(builder => builder.CreateDelete<ImageRow>()
+                var delete = database.Build(builder => builder.CreateDelete<ImageRow>()
                     .Where(image => image.Id, WhereOperator.Equal, row.Id)
                     .AndWhere(image => image.ExpiresAt, WhereOperator.LessThanOrEqual, now));
                 await database.ExecuteAsync(delete, cancellationToken);
