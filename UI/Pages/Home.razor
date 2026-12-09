@@ -1,6 +1,7 @@
 @page "/"
 @inject ForumApiClient Api
 @inject ForumAppState State
+@inject NavigationManager Navigation
 
 <PageTitle>Car Forum</PageTitle>
 <SeoHead Title="Car Forum"
@@ -234,6 +235,7 @@ else
             });
             _posts = _posts.Prepend(post).ToArray();
             _post = new();
+            Navigation.NavigateTo($"/posts/{post.Id}");
         }
         catch (Exception ex)
         {

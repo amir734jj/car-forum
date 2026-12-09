@@ -141,7 +141,7 @@ else
             </div>
             @if (IsOwner)
             {
-                <HxAutosuggest Label="Add a car" Placeholder="Honda Civic 2026"
+                <HxAutosuggest Placeholder="Honda Civic 2026"
                                TItem="CarSearchResponse" TValue="CarSearchResponse"
                                @bind-Value="_garageSelection"
                                DataProvider="SuggestCarsAsync"

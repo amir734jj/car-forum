@@ -141,7 +141,7 @@ else
                     <BodyTemplate>
                         <HxInputTextArea Label="Add a comment" rows="4" @bind-Value="_comment.Body" />
                         <ImageUpload @key="_comment" @ref="_commentImages" Disabled="@(_commenting || _deleting)" />
-                        <HxSubmit CssClass="mt-3" Spinner="_commenting"
+                        <HxSubmit CssClass="mt-2" Spinner="_commenting"
                                   Color="ThemeColor.Primary"
                                   Text="@(_commenting ? "Posting comment…" : "Comment")"
                                   Enabled="@(!_commenting && !_deleting)" />
