@@ -43,6 +43,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<DiskContentCache>();
 builder.Services.AddSqlQueryPipeline();
 builder.Services.AddApplicationServices();
 builder.Services.AddHostedService<ImageCleanupService>();

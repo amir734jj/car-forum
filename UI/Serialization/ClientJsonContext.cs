@@ -17,6 +17,7 @@ namespace UI.Serialization;
 [JsonSerializable(typeof(PostDetailsResponse))]
 [JsonSerializable(typeof(CreateCommentRequest))]
 [JsonSerializable(typeof(CommentResponse))]
+[JsonSerializable(typeof(LikeResponse))]
 [JsonSerializable(typeof(GlobalConfig))]
 [JsonSerializable(typeof(AdminUserResponse[]))]
 [JsonSerializable(typeof(UpdateUserRoleRequest))]

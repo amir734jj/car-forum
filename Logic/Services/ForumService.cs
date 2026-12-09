@@ -16,7 +16,7 @@ public sealed class ForumService(
     SqlQueryPipeline pipeline) : IForumService
 {
     public async Task<IReadOnlyList<PostResponse>> GetPostsAsync(
-        string? make, string? model, int? year, CancellationToken cancellationToken)
+        string? make, string? model, int? year, Guid? currentUserId, CancellationToken cancellationToken)
     {
         var query = pipeline.Build(builder =>
         {
@@ -54,7 +54,7 @@ public sealed class ForumService(
         var posts = new List<PostResponse>(ids.Count);
         foreach (var id in ids)
         {
-            var post = await LoadPostAsync(id, cancellationToken);
+            var post = await LoadPostAsync(id, currentUserId, cancellationToken);
             if (post is not null)
             {
                 posts.Add(post);
@@ -64,9 +64,9 @@ public sealed class ForumService(
     }
 
     public async Task<PostDetailsResponse?> GetPostAsync(
-        Guid id, CancellationToken cancellationToken)
+        Guid id, Guid? currentUserId, CancellationToken cancellationToken)
     {
-        var post = await LoadPostAsync(id, cancellationToken);
+        var post = await LoadPostAsync(id, currentUserId, cancellationToken);
         if (post is null)
         {
             return null;
@@ -85,7 +85,9 @@ public sealed class ForumService(
         {
             comment.Author = await GetDisplayNameAsync(comment.AuthorId, cancellationToken);
             responses.Add(new(comment.Id, comment.Body, comment.AuthorId, comment.Author,
-                UserProfileService.AvatarUrl(comment.AuthorId), comment.CreatedAt)
+                UserProfileService.AvatarUrl(comment.AuthorId), comment.CreatedAt,
+                await GetCommentLikeCountAsync(comment.Id, cancellationToken),
+                currentUserId is not null && await HasCommentLikeAsync(comment.Id, currentUserId.Value, cancellationToken))
             {
                 Images = await images.GetAsync(id, comment.Id, cancellationToken)
             });
@@ -117,7 +119,7 @@ public sealed class ForumService(
             await images.AttachAsync(context, userId, id, null, request.ImageIds, cancellationToken);
         }, cancellationToken);
 
-        return (await GetPostAsync(id, cancellationToken))!.Post;
+        return (await GetPostAsync(id, userId, cancellationToken))!.Post;
     }
 
     public async Task<CommentResponse?> AddCommentAsync(
@@ -156,14 +158,14 @@ public sealed class ForumService(
         }, cancellationToken);
         comment.Author = await GetDisplayNameAsync(comment.AuthorId, cancellationToken);
         return new(comment.Id, comment.Body, comment.AuthorId, comment.Author,
-            UserProfileService.AvatarUrl(comment.AuthorId), comment.CreatedAt)
+            UserProfileService.AvatarUrl(comment.AuthorId), comment.CreatedAt, 0, false)
         {
             Images = await images.GetAsync(postId, id, cancellationToken)
         };
     }
 
     private async Task<PostResponse?> LoadPostAsync(
-        Guid id, CancellationToken cancellationToken)
+        Guid id, Guid? currentUserId, CancellationToken cancellationToken)
     {
         var query = pipeline.Build(builder => builder.CreateSelect<PostRow>()
             .SelectAll()
@@ -185,7 +187,10 @@ public sealed class ForumService(
             (connection, transaction) => connection.QueryAsync<Guid>(
                 comments.Sql, comments.ToDapperParameters(cancellationToken), transaction),
             cancellationToken)).Count();
-        return Map(row) with { Images = await images.GetAsync(id, null, cancellationToken) };
+        return Map(row,
+            await GetPostLikeCountAsync(id, cancellationToken),
+            currentUserId is not null && await HasPostLikeAsync(id, currentUserId.Value, cancellationToken))
+            with { Images = await images.GetAsync(id, null, cancellationToken) };
     }
 
     private async Task<string> GetDisplayNameAsync(
@@ -200,13 +205,154 @@ public sealed class ForumService(
             cancellationToken);
     }
 
-    private static PostResponse Map(PostRow row) =>
+    private async Task<int> GetPostLikeCountAsync(
+        Guid postId, CancellationToken cancellationToken)
+    {
+        var query = pipeline.Build(builder => builder.CreateSelect<PostLikeRow>()
+            .Select([row => row.Id])
+            .Where(row => row.PostId, WhereOperator.Equal, postId));
+        return (await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QueryAsync<Guid>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken)).Count();
+    }
+
+    private async Task<bool> HasPostLikeAsync(
+        Guid postId, Guid userId, CancellationToken cancellationToken)
+    {
+        var query = pipeline.Build(builder => builder.CreateSelect<PostLikeRow>()
+            .Select([row => row.Id])
+            .Where(row => row.PostId, WhereOperator.Equal, postId)
+            .Where(row => row.UserId, WhereOperator.Equal, userId)
+            .Limit(1));
+        return await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken) is not null;
+    }
+
+    private async Task<int> GetCommentLikeCountAsync(
+        Guid commentId, CancellationToken cancellationToken)
+    {
+        var query = pipeline.Build(builder => builder.CreateSelect<CommentLikeRow>()
+            .Select([row => row.Id])
+            .Where(row => row.CommentId, WhereOperator.Equal, commentId));
+        return (await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QueryAsync<Guid>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken)).Count();
+    }
+
+    private async Task<bool> HasCommentLikeAsync(
+        Guid commentId, Guid userId, CancellationToken cancellationToken)
+    {
+        var query = pipeline.Build(builder => builder.CreateSelect<CommentLikeRow>()
+            .Select([row => row.Id])
+            .Where(row => row.CommentId, WhereOperator.Equal, commentId)
+            .Where(row => row.UserId, WhereOperator.Equal, userId)
+            .Limit(1));
+        return await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken) is not null;
+    }
+
+    private static PostResponse Map(PostRow row, int likeCount, bool isLiked) =>
         new(row.Id, row.Make, row.Model, row.Year, row.Vin, row.Title, row.Body,
             row.PhotoUrl, row.AuthorId, row.Author, UserProfileService.AvatarUrl(row.AuthorId),
-            row.CreatedAt, row.CommentCount);
+            row.CreatedAt, row.CommentCount, likeCount, isLiked);
+
+    public async Task<LikeResponse?> TogglePostLikeAsync(
+        Guid postId, Guid userId, CancellationToken cancellationToken)
+    {
+        var postQuery = pipeline.Build(builder => builder.CreateSelect<PostRow>()
+            .Select(row => row.Id, row => row.AuthorId)
+            .Where(row => row.Id, WhereOperator.Equal, postId)
+            .Limit(1));
+        var post = await database.ExecuteAsync(postQuery,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<PostRow>(
+                postQuery.Sql, postQuery.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
+        if (post is null)
+        {
+            return null;
+        }
+        if (post.AuthorId == userId)
+        {
+            throw new InvalidOperationException("You cannot like your own post.");
+        }
+
+        var liked = await HasPostLikeAsync(postId, userId, cancellationToken);
+        if (liked)
+        {
+            var delete = pipeline.Build(builder => builder.CreateDelete<PostLikeRow>()
+                .Where(row => row.PostId, WhereOperator.Equal, postId)
+                .Where(row => row.UserId, WhereOperator.Equal, userId));
+            await database.ExecuteAsync(delete, cancellationToken);
+        }
+        else
+        {
+            var insert = pipeline.Build(builder => builder.CreateInsert<PostLikeRow>()
+                .Value(row => row.Id, Guid.NewGuid())
+                .Value(row => row.PostId, postId)
+                .Value(row => row.UserId, userId)
+                .Value(row => row.CreatedAt, DateTimeOffset.UtcNow)
+                .OnConflict(row => row.PostId, row => row.UserId)
+                .DoNothing());
+            await database.ExecuteAsync(insert, cancellationToken);
+        }
+
+        liked = !liked;
+        return new LikeResponse(liked, await GetPostLikeCountAsync(postId, cancellationToken));
+    }
+
+    public async Task<LikeResponse?> ToggleCommentLikeAsync(
+        Guid postId, Guid commentId, Guid userId, CancellationToken cancellationToken)
+    {
+        var commentQuery = pipeline.Build(builder => builder.CreateSelect<CommentRow>()
+            .Select(row => row.Id, row => row.PostId, row => row.AuthorId)
+            .Where(row => row.Id, WhereOperator.Equal, commentId)
+            .Where(row => row.PostId, WhereOperator.Equal, postId)
+            .Limit(1));
+        var comment = await database.ExecuteAsync(commentQuery,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<CommentRow>(
+                commentQuery.Sql, commentQuery.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
+        if (comment is null)
+        {
+            return null;
+        }
+        if (comment.AuthorId == userId)
+        {
+            throw new InvalidOperationException("You cannot like your own comment.");
+        }
+
+        var liked = await HasCommentLikeAsync(commentId, userId, cancellationToken);
+        if (liked)
+        {
+            var delete = pipeline.Build(builder => builder.CreateDelete<CommentLikeRow>()
+                .Where(row => row.CommentId, WhereOperator.Equal, commentId)
+                .Where(row => row.UserId, WhereOperator.Equal, userId));
+            await database.ExecuteAsync(delete, cancellationToken);
+        }
+        else
+        {
+            var insert = pipeline.Build(builder => builder.CreateInsert<CommentLikeRow>()
+                .Value(row => row.Id, Guid.NewGuid())
+                .Value(row => row.CommentId, commentId)
+                .Value(row => row.UserId, userId)
+                .Value(row => row.CreatedAt, DateTimeOffset.UtcNow)
+                .OnConflict(row => row.CommentId, row => row.UserId)
+                .DoNothing());
+            await database.ExecuteAsync(insert, cancellationToken);
+        }
+
+        liked = !liked;
+        return new LikeResponse(liked, await GetCommentLikeCountAsync(commentId, cancellationToken));
+    }
 
     public async Task<IReadOnlyList<PostResponse>> GetPostsByAuthorAsync(
-        Guid userId, CancellationToken cancellationToken)
+        Guid userId, Guid? currentUserId, CancellationToken cancellationToken)
     {
         var query = pipeline.Build(builder => builder.CreateSelect<PostRow>()
             .Select([row => row.Id])
@@ -219,7 +365,7 @@ public sealed class ForumService(
         var posts = new List<PostResponse>(ids.Count);
         foreach (var id in ids)
         {
-            var post = await LoadPostAsync(id, cancellationToken);
+            var post = await LoadPostAsync(id, currentUserId, cancellationToken);
             if (post is not null)
             {
                 posts.Add(post);

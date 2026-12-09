@@ -21,6 +21,7 @@ namespace Api.Serialization;
 [JsonSerializable(typeof(LoginRequest))]
 [JsonSerializable(typeof(CreatePostRequest))]
 [JsonSerializable(typeof(CreateCommentRequest))]
+[JsonSerializable(typeof(LikeResponse))]
 [JsonSerializable(typeof(UpdateUserRoleRequest))]
 [JsonSerializable(typeof(ImageResponse))]
 [JsonSerializable(typeof(UserProfileResponse))]

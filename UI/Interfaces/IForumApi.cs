@@ -59,6 +59,14 @@ public interface IForumApi
         [Body] CreateCommentRequest request,
         CancellationToken cancellationToken = default);
 
+    [Post("/api/posts/{postId}/likes")]
+    Task<LikeResponse> TogglePostLikeAsync(
+        Guid postId, CancellationToken cancellationToken = default);
+
+    [Post("/api/posts/{postId}/comments/{commentId}/likes")]
+    Task<LikeResponse> ToggleCommentLikeAsync(
+        Guid postId, Guid commentId, CancellationToken cancellationToken = default);
+
     [Get("/api/admin/config")]
     Task<GlobalConfig> GetGlobalConfigAsync(
         CancellationToken cancellationToken = default);

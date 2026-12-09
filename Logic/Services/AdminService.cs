@@ -111,6 +111,27 @@ public sealed class AdminService(
             async context =>
             {
                 await images.ScheduleDeletionAsync(context, postId, null, cancellationToken);
+                var commentIdsQuery = pipeline.Build(builder =>
+                    builder.CreateSelect<CommentRow>()
+                        .Select([row => row.Id])
+                        .Where(row => row.PostId, WhereOperator.Equal, postId));
+                var commentIds = (await context.ExecuteAsync(commentIdsQuery,
+                    (connection, transaction) => connection.QueryAsync<Guid>(
+                        commentIdsQuery.Sql,
+                        commentIdsQuery.ToDapperParameters(cancellationToken),
+                        transaction),
+                    cancellationToken)).ToArray();
+                if (commentIds.Length > 0)
+                {
+                    var deleteCommentLikes = pipeline.Build(builder =>
+                        builder.CreateDelete<CommentLikeRow>()
+                            .Where(row => row.CommentId, WhereOperator.In, commentIds));
+                    await context.ExecuteAsync(deleteCommentLikes, cancellationToken);
+                }
+                var deletePostLikes = pipeline.Build(builder =>
+                    builder.CreateDelete<PostLikeRow>()
+                        .Where(row => row.PostId, WhereOperator.Equal, postId));
+                await context.ExecuteAsync(deletePostLikes, cancellationToken);
                 var deleteComments = pipeline.Build(builder =>
                     builder.CreateDelete<CommentRow>()
                         .Where(row => row.PostId, WhereOperator.Equal, postId));
@@ -127,12 +148,16 @@ public sealed class AdminService(
     public async Task<bool> DeleteCommentAsync(
         Guid commentId, CancellationToken cancellationToken)
     {
-        var query = pipeline.Build(builder =>
-            builder.CreateDelete<CommentRow>()
-                .Where(row => row.Id, WhereOperator.Equal, commentId));
         return await database.ExecuteInTransactionAsync(async context =>
         {
             await images.ScheduleDeletionAsync(context, null, commentId, cancellationToken);
+            var deleteLikes = pipeline.Build(builder =>
+                builder.CreateDelete<CommentLikeRow>()
+                    .Where(row => row.CommentId, WhereOperator.Equal, commentId));
+            await context.ExecuteAsync(deleteLikes, cancellationToken);
+            var query = pipeline.Build(builder =>
+                builder.CreateDelete<CommentRow>()
+                    .Where(row => row.Id, WhereOperator.Equal, commentId));
             return await context.ExecuteAsync(query, cancellationToken) > 0;
         }, cancellationToken);
     }

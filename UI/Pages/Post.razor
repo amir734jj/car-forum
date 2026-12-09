@@ -51,6 +51,14 @@ else
                 </div>
                 <HxCardText CssClass="post-body">@_details.Post.Body</HxCardText>
                 <ImageGallery Images="@_details.Post.Images" />
+                <HxButton
+                    Text="@_details.Post.LikeCount.ToString()"
+                    Icon="@(_details.Post.IsLikedByCurrentUser ? BootstrapIcon.HandThumbsUpFill : BootstrapIcon.HandThumbsUp)"
+                    Color="@(_details.Post.IsLikedByCurrentUser ? ThemeColor.Primary : ThemeColor.Secondary)"
+                    Outline="@(!_details.Post.IsLikedByCurrentUser)"
+                    Size="ButtonSize.Small"
+                    OnClick="TogglePostLikeAsync"
+                    Enabled="@(!_likingPost && State.CurrentUser is not null && State.CurrentUser.Id != _details.Post.AuthorId)" />
                 @if (State.CurrentUser?.IsAdmin == true)
                 {
                     <HxButton Text="Delete discussion" CssClass="mt-3" Color="ThemeColor.Danger"
@@ -77,6 +85,14 @@ else
                                      src="@Api.ResolveApiUrl(comment.AuthorAvatarUrl)" alt="" />
                                 <HxNavLink Href="@($"/users/{comment.AuthorId}")" CssClass="d-inline p-0">@comment.Author</HxNavLink> · @comment.CreatedAt.LocalDateTime
                             </span>
+                            <HxButton
+                                Text="@comment.LikeCount.ToString()"
+                                Icon="@(comment.IsLikedByCurrentUser ? BootstrapIcon.HandThumbsUpFill : BootstrapIcon.HandThumbsUp)"
+                                Color="@(comment.IsLikedByCurrentUser ? ThemeColor.Primary : ThemeColor.Secondary)"
+                                Outline="@(!comment.IsLikedByCurrentUser)"
+                                Size="ButtonSize.Small"
+                                OnClick="() => ToggleCommentLikeAsync(comment)"
+                                Enabled="@(!_likingComments.Contains(comment.Id) && State.CurrentUser is not null && State.CurrentUser.Id != comment.AuthorId)" />
                             @if (State.CurrentUser?.IsAdmin == true)
                             {
                                 <HxButton Text="Delete comment" Color="ThemeColor.Danger"
@@ -125,6 +141,8 @@ else
     private bool _loading = true;
     private bool _commenting;
     private bool _deleting;
+    private bool _likingPost;
+    private readonly HashSet<Guid> _likingComments = [];
     private string? _error;
     private string? _moderationError;
     private string? _commentError;
@@ -196,6 +214,71 @@ else
         finally
         {
             _commenting = false;
+        }
+    }
+
+    private async Task TogglePostLikeAsync()
+    {
+        if (_details is null || _likingPost)
+        {
+            return;
+        }
+
+        _likingPost = true;
+        _moderationError = null;
+        try
+        {
+            var result = await Api.TogglePostLikeAsync(_details.Post.Id);
+            _details = _details with
+            {
+                Post = _details.Post with
+                {
+                    LikeCount = result.LikeCount,
+                    IsLikedByCurrentUser = result.Liked
+                }
+            };
+        }
+        catch (Exception ex)
+        {
+            _moderationError = ex.Message;
+        }
+        finally
+        {
+            _likingPost = false;
+        }
+    }
+
+    private async Task ToggleCommentLikeAsync(CommentResponse comment)
+    {
+        if (_details is null || !_likingComments.Add(comment.Id))
+        {
+            return;
+        }
+
+        _moderationError = null;
+        try
+        {
+            var result = await Api.ToggleCommentLikeAsync(_details.Post.Id, comment.Id);
+            _details = _details with
+            {
+                Comments = _details.Comments
+                    .Select(item => item.Id == comment.Id
+                        ? item with
+                        {
+                            LikeCount = result.LikeCount,
+                            IsLikedByCurrentUser = result.Liked
+                        }
+                        : item)
+                    .ToArray()
+            };
+        }
+        catch (Exception ex)
+        {
+            _moderationError = ex.Message;
+        }
+        finally
+        {
+            _likingComments.Remove(comment.Id);
         }
     }
 

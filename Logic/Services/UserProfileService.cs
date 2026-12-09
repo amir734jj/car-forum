@@ -18,7 +18,7 @@ public sealed class UserProfileService(
     SqlQueryPipeline pipeline) : IUserProfileService, IApplicationScoped
 {
     public async Task<UserProfileResponse?> GetAsync(
-        Guid userId, CancellationToken cancellationToken)
+        Guid userId, Guid? currentUserId, CancellationToken cancellationToken)
     {
         var userQuery = pipeline.Build(builder => builder.CreateSelect<UserRow>()
             .SelectAll()
@@ -32,7 +32,7 @@ public sealed class UserProfileService(
             return null;
         }
 
-        var posts = await forum.GetPostsByAuthorAsync(userId, cancellationToken);
+        var posts = await forum.GetPostsByAuthorAsync(userId, currentUserId, cancellationToken);
         var commentQuery = pipeline.Build(builder => builder.CreateSelect<CommentRow>()
             .Select(row => row.Id, row => row.PostId, row => row.Body, row => row.CreatedAt)
             .Where(row => row.AuthorId, WhereOperator.Equal, userId)
@@ -83,7 +83,7 @@ public sealed class UserProfileService(
             return null;
         }
 
-        return await GetAsync(userId, cancellationToken);
+        return await GetAsync(userId, userId, cancellationToken);
     }
 
     public async Task<string?> GetGravatarHashAsync(

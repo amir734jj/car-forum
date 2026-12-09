@@ -16,10 +16,13 @@ public static class UserEndpoints
 
         group.MapGet("/{id:guid}", async Task<Results<Ok<UserProfileResponse>, NotFound>> (
             Guid id,
+            HttpContext context,
+            UserManager<ApplicationUser> users,
             IUserProfileService profiles,
             CancellationToken cancellationToken) =>
         {
-            var profile = await profiles.GetAsync(id, cancellationToken);
+            var user = await users.GetUserAsync(context.User);
+            var profile = await profiles.GetAsync(id, user?.Id, cancellationToken);
             return profile is null ? TypedResults.NotFound() : TypedResults.Ok(profile);
         }).AllowAnonymous().WithSummary("Get a user's profile, activity, and garage");
 

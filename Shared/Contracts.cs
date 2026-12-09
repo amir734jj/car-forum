@@ -75,7 +75,9 @@ public sealed record PostResponse(
     string Author,
     string AuthorAvatarUrl,
     DateTimeOffset CreatedAt,
-    int CommentCount)
+    int CommentCount,
+    int LikeCount,
+    bool IsLikedByCurrentUser)
 {
     public IReadOnlyList<ImageResponse> Images { get; init; } = [];
 }
@@ -93,10 +95,15 @@ public sealed record CommentResponse(
     Guid AuthorId,
     string Author,
     string AuthorAvatarUrl,
-    DateTimeOffset CreatedAt)
+    DateTimeOffset CreatedAt,
+    int LikeCount,
+    bool IsLikedByCurrentUser)
 {
     public IReadOnlyList<ImageResponse> Images { get; init; } = [];
 }
+
+/// <summary>The resulting like state for a post or comment.</summary>
+public sealed record LikeResponse(bool Liked, int LikeCount);
 
 /// <summary>Payload for adding a comment.</summary>
 public sealed record CreateCommentRequest

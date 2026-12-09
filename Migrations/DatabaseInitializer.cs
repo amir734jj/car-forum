@@ -33,7 +33,8 @@ public sealed class DatabaseInitializer(
 
         MigrationBase[] migrations =
         [
-            new InitialSchemaMigration(database, pipeline)
+            new InitialSchemaMigration(database, pipeline),
+            new ForumLikesMigration(database, pipeline)
         ];
 
         foreach (var migration in migrations.OrderBy(item => item.Version))
@@ -199,4 +200,34 @@ public sealed class InitialSchemaMigration(
             .Value(row => row.ConcurrencyStamp, $"seed-{name.ToLowerInvariant()}")
             .OnConflict(row => row.NormalizedName)
             .DoNothing());
+}
+
+public sealed class ForumLikesMigration(
+    DatabaseContext database,
+    SqlQueryPipeline pipeline) : MigrationBase(database, 20261209_001)
+{
+    protected override IReadOnlyList<SqlQueryBuilderAot.Interfaces.Output.IBuiltQuery>
+        BuildQueries() =>
+        [
+            pipeline.Build(builder => builder.CreateTable<PostLikeRow>()
+                .IfNotExists()
+                .Column(row => row.Id, ColumnType.Guid, nullable: false)
+                .Column(row => row.PostId, ColumnType.Guid, nullable: false)
+                .Column(row => row.UserId, ColumnType.Guid, nullable: false)
+                .Column(row => row.CreatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
+                .PrimaryKey(row => row.Id)
+                .Unique(row => row.PostId, row => row.UserId)
+                .ForeignKey<PostRow>([row => row.PostId], [row => row.Id])
+                .ForeignKey<UserRow>([row => row.UserId], [row => row.Id])),
+            pipeline.Build(builder => builder.CreateTable<CommentLikeRow>()
+                .IfNotExists()
+                .Column(row => row.Id, ColumnType.Guid, nullable: false)
+                .Column(row => row.CommentId, ColumnType.Guid, nullable: false)
+                .Column(row => row.UserId, ColumnType.Guid, nullable: false)
+                .Column(row => row.CreatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
+                .PrimaryKey(row => row.Id)
+                .Unique(row => row.CommentId, row => row.UserId)
+                .ForeignKey<CommentRow>([row => row.CommentId], [row => row.Id])
+                .ForeignKey<UserRow>([row => row.UserId], [row => row.Id]))
+        ];
 }

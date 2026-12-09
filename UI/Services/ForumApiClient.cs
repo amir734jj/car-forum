@@ -81,6 +81,12 @@ public sealed class ForumApiClient(
         Guid postId, CreateCommentRequest request) =>
         api.AddCommentAsync(postId, request);
 
+    public Task<LikeResponse> TogglePostLikeAsync(Guid postId) =>
+        api.TogglePostLikeAsync(postId);
+
+    public Task<LikeResponse> ToggleCommentLikeAsync(Guid postId, Guid commentId) =>
+        api.ToggleCommentLikeAsync(postId, commentId);
+
     public Task<GlobalConfig> GetGlobalConfigAsync() =>
         api.GetGlobalConfigAsync();
 

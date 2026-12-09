@@ -117,6 +117,14 @@ else
                         <div class="discussion-footer small text-body-secondary">
                             <span>By <HxNavLink Href="@($"/users/{post.AuthorId}")" CssClass="d-inline p-0">@post.Author</HxNavLink> · @post.CreatedAt.LocalDateTime</span>
                             <span>@post.CommentCount comment@(post.CommentCount == 1 ? "" : "s")</span>
+                            <HxButton
+                                Text="@post.LikeCount.ToString()"
+                                Icon="@(post.IsLikedByCurrentUser ? BootstrapIcon.HandThumbsUpFill : BootstrapIcon.HandThumbsUp)"
+                                Color="@(post.IsLikedByCurrentUser ? ThemeColor.Primary : ThemeColor.Secondary)"
+                                Outline="@(!post.IsLikedByCurrentUser)"
+                                Size="ButtonSize.Small"
+                                OnClick="() => TogglePostLikeAsync(post)"
+                                Enabled="@(!_likingPosts.Contains(post.Id) && State.CurrentUser is not null && State.CurrentUser.Id != post.AuthorId)" />
                         </div>
                     </BodyTemplate>
                 </HxCard>
@@ -135,6 +143,7 @@ else
     private bool _loadingPosts = true;
     private bool _posting;
     private bool _savingGarage;
+    private readonly HashSet<Guid> _likingPosts = [];
     private PostResponse[] _posts = [];
     private CreatePostEditor _post = new();
     private ImageUpload? _postImages;
@@ -218,6 +227,36 @@ else
         finally
         {
             _posting = false;
+        }
+    }
+
+    private async Task TogglePostLikeAsync(PostResponse post)
+    {
+        if (!_likingPosts.Add(post.Id))
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await Api.TogglePostLikeAsync(post.Id);
+            _posts = _posts
+                .Select(item => item.Id == post.Id
+                    ? item with
+                    {
+                        LikeCount = result.LikeCount,
+                        IsLikedByCurrentUser = result.Liked
+                    }
+                    : item)
+                .ToArray();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _likingPosts.Remove(post.Id);
         }
     }
 
