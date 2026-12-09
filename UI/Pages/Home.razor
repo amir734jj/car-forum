@@ -1,4 +1,5 @@
 @page "/"
+@implements IDisposable
 @inject ForumApiClient Api
 @inject ForumAppState State
 @inject NavigationManager Navigation
@@ -170,6 +171,9 @@ else
     private CreatePostEditor _post = new();
     private ImageUpload? _postImages;
 
+    protected override void OnInitialized() =>
+        State.Changed += StateHasChanged;
+
     protected override async Task OnParametersSetAsync()
     {
         if (!string.IsNullOrWhiteSpace(Make) &&
@@ -330,4 +334,7 @@ else
         public string Title { get; set; } = "";
         public string Body { get; set; } = "";
     }
+
+    public void Dispose() =>
+        State.Changed -= StateHasChanged;
 }
