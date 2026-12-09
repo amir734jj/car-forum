@@ -28,6 +28,7 @@ namespace UI.Serialization;
 [JsonSerializable(typeof(GarageCarResponse))]
 [JsonSerializable(typeof(IReadOnlyList<GarageCarResponse>))]
 [JsonSerializable(typeof(TopGarageCarResponse[]))]
+[JsonSerializable(typeof(IReadOnlyList<TopGarageCarResponse>))]
 [JsonSerializable(typeof(AddGarageCarRequest))]
 [JsonSerializable(typeof(UpdateProfileRequest))]
 public sealed partial class ClientJsonContext : JsonSerializerContext;

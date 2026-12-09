@@ -14,9 +14,9 @@ public static class UserEndpoints
     {
         var group = app.MapGroup("/api/users").WithTags("Users");
 
-        group.MapGet("/garage/top", (
+        group.MapGet("/garage/top", async Task<Ok<IReadOnlyList<TopGarageCarResponse>>> (
             IUserProfileService profiles, CancellationToken cancellationToken) =>
-            profiles.GetTopGarageCarsAsync(cancellationToken))
+            TypedResults.Ok(await profiles.GetTopGarageCarsAsync(cancellationToken)))
             .AllowAnonymous()
             .WithSummary("Get the most popular cars in member garages");
 
