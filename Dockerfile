@@ -1,6 +1,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot AS build
 WORKDIR /src
 COPY . .
+RUN dotnet workload install wasm-tools
 RUN dotnet publish UI/UI.csproj \
     -c Release \
     -o /out/client

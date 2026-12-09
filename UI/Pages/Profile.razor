@@ -26,9 +26,9 @@ else
     {
         <HxAlert Color="ThemeColor.Success">@_message</HxAlert>
     }
-    <section class="d-flex align-items-center gap-3 mb-4">
+    <section class="profile-header d-flex align-items-center gap-3 mb-4">
         <img class="avatar" src="@Api.ResolveApiUrl(_profile.AvatarUrl)" alt="@_profile.DisplayName" />
-        <div>
+        <div class="profile-header-content">
             <h1 class="h2 mb-1">@_profile.DisplayName</h1>
             <div class="text-body-secondary small">Member since @_profile.CreatedAt.LocalDateTime</div>
             @if (!string.IsNullOrWhiteSpace(_profile.Bio))
@@ -40,44 +40,49 @@ else
 
     @if (IsOwner)
     {
-        <HxCard CssClass="border-0 shadow-sm mb-4">
-            <BodyTemplate>
-                <HxCardTitle HtmlElement="h2" CssClass="h4">About you</HxCardTitle>
-                <EditForm Model="_profileEditor" OnValidSubmit="SaveProfileAsync">
-                    <DataAnnotationsValidator />
-                    <HxInputText Label="Display name" CssClass="mb-3"
-                                 @bind-Value="_profileEditor.DisplayName" />
-                    <HxInputTextArea Label="Bio" rows="4"
-                                     @bind-Value="_profileEditor.Bio" />
-                    <div class="small text-body-secondary mt-1">
-                        @_profileEditor.Bio.Length / 500 characters
-                    </div>
-                    <ValidationSummary />
-                    <HxSubmit CssClass="mt-3" Color="ThemeColor.Primary"
-                              Text="@(_savingProfile ? "Saving…" : "Save profile")"
-                              Spinner="_savingProfile" Enabled="!_savingProfile" />
-                </EditForm>
-            </BodyTemplate>
-        </HxCard>
-
-        <HxCard CssClass="border-0 shadow-sm mb-4">
-            <BodyTemplate>
-                <HxCardTitle HtmlElement="h2" CssClass="h4">Your profile picture</HxCardTitle>
-                <HxInputFile Label="Profile picture"
-                             OnChange="UploadAvatarAsync"
-                             Accept="image/jpeg,image/png,image/gif,image/webp"
-                             MaxFileSize="@ImageUploadLimits.MaxFileBytes"
-                             Enabled="!_uploadingAvatar"
-                             Hint="JPEG, PNG, GIF or WebP, up to 5 MB. A generated avatar is shown until you upload one." />
-                @if (_uploadingAvatar)
-                {
-                    <div class="upload-progress mt-2" role="status" aria-live="polite">
-                        <HxSpinner Color="ThemeColor.Primary" Size="SpinnerSize.Small" />
-                        <span>Uploading profile picture…</span>
-                    </div>
-                }
-            </BodyTemplate>
-        </HxCard>
+        <div class="row g-4 mb-4">
+            <div class="col-lg-7">
+                <HxCard CssClass="border-0 shadow-sm h-100">
+                    <BodyTemplate>
+                        <HxCardTitle HtmlElement="h2" CssClass="h4">About you</HxCardTitle>
+                        <EditForm Model="_profileEditor" OnValidSubmit="SaveProfileAsync">
+                            <DataAnnotationsValidator />
+                            <HxInputText Label="Display name" CssClass="mb-3"
+                                         @bind-Value="_profileEditor.DisplayName" />
+                            <HxInputTextArea Label="Bio" rows="4"
+                                             @bind-Value="_profileEditor.Bio" />
+                            <div class="small text-body-secondary mt-1">
+                                @_profileEditor.Bio.Length / 500 characters
+                            </div>
+                            <ValidationSummary />
+                            <HxSubmit CssClass="mt-3" Color="ThemeColor.Primary"
+                                      Text="@(_savingProfile ? "Saving…" : "Save profile")"
+                                      Spinner="_savingProfile" Enabled="!_savingProfile" />
+                        </EditForm>
+                    </BodyTemplate>
+                </HxCard>
+            </div>
+            <div class="col-lg-5">
+                <HxCard CssClass="border-0 shadow-sm h-100">
+                    <BodyTemplate>
+                        <HxCardTitle HtmlElement="h2" CssClass="h4">Your profile picture</HxCardTitle>
+                        <HxInputFile Label="Profile picture"
+                                     OnChange="UploadAvatarAsync"
+                                     Accept="image/jpeg,image/png,image/gif,image/webp"
+                                     MaxFileSize="@ImageUploadLimits.MaxFileBytes"
+                                     Enabled="!_uploadingAvatar"
+                                     Hint="JPEG, PNG, GIF or WebP, up to 5 MB. A generated avatar is shown until you upload one." />
+                        @if (_uploadingAvatar)
+                        {
+                            <div class="upload-progress mt-2" role="status" aria-live="polite">
+                                <HxSpinner Color="ThemeColor.Primary" Size="SpinnerSize.Small" />
+                                <span>Uploading profile picture…</span>
+                            </div>
+                        }
+                    </BodyTemplate>
+                </HxCard>
+            </div>
+        </div>
     }
 
     <div class="row g-4">

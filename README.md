@@ -179,5 +179,8 @@ map the upstream `Make_ID`, `Make_Name`, `Model_ID`, and `Model_Name` fields; th
 makes endpoint uses different, non-underscored field names.
 Image contracts also use source-generated JSON metadata. The AWS SDK S3 and Core
 assemblies are explicitly retained for their internal reflection during Native AOT publishing.
+`System.IO.Hashing` is explicitly referenced as well as retained so the native
+compiler can resolve the checksum assembly even when the AWS SDK version does
+not bring it in transitively.
 The regular build completes with zero warnings, and the native publish removes
 the MVC controller trimming warning.

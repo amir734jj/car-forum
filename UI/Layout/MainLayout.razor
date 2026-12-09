@@ -29,7 +29,6 @@
                     <HxNavLink Href="@($"/users/{State.CurrentUser.Id}")"
                                CssClass="text-light small d-flex align-items-center gap-2">
                         <img class="avatar avatar-small"
-                             style="width:28px;height:28px;max-width:28px;max-height:28px"
                              width="28" height="28"
                              src="@Api.ResolveApiUrl(State.CurrentUser.AvatarUrl)" alt="" />
                         @State.CurrentUser.DisplayName
