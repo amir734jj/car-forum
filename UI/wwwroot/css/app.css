@@ -238,6 +238,11 @@ a:focus-visible {
     flex: 0 0 auto;
 }
 
+.post-actions .action-delete,
+.comment-actions .action-delete {
+    width: 9rem;
+}
+
 @media (max-width: 575.98px) {
     main.container {
         padding-top: 1.25rem !important;

@@ -77,7 +77,7 @@ else
                         Enabled="@(!_likingPost && State.CurrentUser is not null && State.CurrentUser.Id != _details.Post.AuthorId)" />
                     @if (State.CurrentUser?.IsAdmin == true)
                     {
-                        <HxButton Text="Delete discussion" Color="ThemeColor.Danger"
+                        <HxButton Text="Delete discussion" CssClass="action-delete" Color="ThemeColor.Danger"
                                   Outline="true" Size="ButtonSize.Small" OnClick="DeletePostAsync"
                                   Enabled="@(!_deleting && !_commenting)" />
                     }
@@ -91,7 +91,7 @@ else
         <div class="vstack gap-3 mb-4">
             @foreach (var comment in _details.Comments)
             {
-                <HxCard CssClass="border shadow-sm">
+                <HxCard CssClass="border shadow-sm" BodyCssClass="p-4">
                     <BodyTemplate>
                         <HxCardText CssClass="mb-2">@comment.Body</HxCardText>
                         <ImageGallery Images="@comment.Images" />
@@ -113,7 +113,7 @@ else
                                     Enabled="@(!_likingComments.Contains(comment.Id) && State.CurrentUser is not null && State.CurrentUser.Id != comment.AuthorId)" />
                                 @if (State.CurrentUser?.IsAdmin == true)
                                 {
-                                    <HxButton Text="Delete comment" Color="ThemeColor.Danger"
+                                    <HxButton Text="Delete comment" CssClass="action-delete" Color="ThemeColor.Danger"
                                               Outline="true" Size="ButtonSize.Small"
                                               OnClick="() => DeleteCommentAsync(comment.Id)"
                                               Enabled="@(!_deleting && !_commenting)" />
