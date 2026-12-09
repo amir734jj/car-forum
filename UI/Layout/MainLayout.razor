@@ -15,6 +15,7 @@
                 <HxNav CssClass="primary-nav gap-3 align-items-lg-center">
                     <HxNavLink Href="/" Match="NavLinkMatch.All">Browse</HxNavLink>
                     <HxNavLink Href="/top-cars">Top cars</HxNavLink>
+                    <HxNavLink Href="/about">About</HxNavLink>
                     @if (State.Loaded && State.CurrentUser?.IsAdmin == true)
                     {
                         <HxNavLink Href="/admin">Admin</HxNavLink>
