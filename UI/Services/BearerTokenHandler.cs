@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Net;
 
 namespace UI.Services;
 
@@ -10,6 +11,12 @@ public sealed class BearerTokenHandler(AccessTokenStore tokens) : DelegatingHand
         var token = await tokens.GetAsync();
         if (!string.IsNullOrWhiteSpace(token))
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return await base.SendAsync(request, cancellationToken);
+        var response = await base.SendAsync(request, cancellationToken);
+        if (token is not null && response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            await tokens.ClearAsync();
+        }
+
+        return response;
     }
 }

@@ -59,6 +59,8 @@ public sealed class DapperUserStore(
                 .Value(row => row.SecurityStamp, user.SecurityStamp)
                 .Value(row => row.ConcurrencyStamp, user.ConcurrencyStamp)
                 .Value(row => row.DisplayName, user.DisplayName)
+                .Value(row => row.Bio, user.Bio)
+                .Value(row => row.IsDisabled, user.IsDisabled)
                 .Value(row => row.CreatedAt, user.CreatedAt));
             await database.ExecuteAsync(query, cancellationToken);
             return IdentityResult.Success;
@@ -86,6 +88,8 @@ public sealed class DapperUserStore(
             .Set(row => row.SecurityStamp, user.SecurityStamp)
             .Set(row => row.ConcurrencyStamp, user.ConcurrencyStamp)
             .Set(row => row.DisplayName, user.DisplayName)
+            .Set(row => row.Bio, user.Bio)
+            .Set(row => row.IsDisabled, user.IsDisabled)
             .Where(row => row.Id, WhereOperator.Equal, user.Id));
         await database.ExecuteAsync(query, cancellationToken);
         return IdentityResult.Success;

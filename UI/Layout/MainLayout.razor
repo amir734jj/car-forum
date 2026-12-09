@@ -13,6 +13,10 @@
             <div class="d-flex flex-wrap gap-3 align-items-center ms-lg-auto py-2 py-lg-0">
                 <HxNav CssClass="flex-row gap-3 align-items-center">
                     <HxNavLink Href="/" Match="NavLinkMatch.All">Browse</HxNavLink>
+                    @if (State.CurrentUser is not null)
+                    {
+                        <HxNavLink Href="/profile">Profile</HxNavLink>
+                    }
                     @if (State.CurrentUser?.IsAdmin == true)
                     {
                         <HxNavLink Href="/admin">Admin</HxNavLink>
@@ -45,10 +49,11 @@
 
 @code {
     private string? _sessionError;
+    private bool _wasSignedIn;
 
     protected override async Task OnInitializedAsync()
     {
-        State.Changed += StateHasChanged;
+        State.Changed += OnStateChanged;
         try
         {
             await State.InitializeAsync();
@@ -65,5 +70,17 @@
         Navigation.NavigateTo("/");
     }
 
-    public void Dispose() => State.Changed -= StateHasChanged;
+    private void OnStateChanged()
+    {
+        var isSignedIn = State.CurrentUser is not null;
+        if (_wasSignedIn && !isSignedIn)
+        {
+            Navigation.NavigateTo("/account");
+        }
+
+        _wasSignedIn = isSignedIn;
+        StateHasChanged();
+    }
+
+    public void Dispose() => State.Changed -= OnStateChanged;
 }

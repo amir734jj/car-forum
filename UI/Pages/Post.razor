@@ -25,8 +25,13 @@ else
 {
     <HxBreadcrumb>
         <HxBreadcrumbItem Href="/" Text="Discussions" />
-        <HxBreadcrumbItem Href="@GetVehicleDiscussionsUrl(_details.Post)"
-                          Text="@($"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}")" />
+        <HxBreadcrumbItem Href="@GetVehicleDiscussionsUrl(_details.Post.Make)"
+                          Text="@_details.Post.Make" />
+        <HxBreadcrumbItem Href="@GetVehicleDiscussionsUrl(_details.Post.Make, _details.Post.Model)"
+                          Text="@_details.Post.Model" />
+        <HxBreadcrumbItem Href="@GetVehicleDiscussionsUrl(
+                                  _details.Post.Make, _details.Post.Model, _details.Post.Year)"
+                          Text="@_details.Post.Year.ToString()" />
         <HxBreadcrumbItem Text="@_details.Post.Title" Active="true" />
     </HxBreadcrumb>
 
@@ -121,13 +126,22 @@ else
     private string? _commentError;
     private ImageUpload? _commentImages;
 
-    private string GetVehicleDiscussionsUrl(PostResponse post) =>
-        Navigation.GetUriWithQueryParameters(Navigation.BaseUri, new Dictionary<string, object?>
+    private string GetVehicleDiscussionsUrl(
+        string make, string? model = null, int? year = null)
+    {
+        var filters = new Dictionary<string, object?> { ["make"] = make };
+        if (model is not null)
         {
-            ["make"] = post.Make,
-            ["model"] = post.Model,
-            ["year"] = post.Year
-        });
+            filters["model"] = model;
+        }
+
+        if (year is not null)
+        {
+            filters["year"] = year;
+        }
+
+        return Navigation.GetUriWithQueryParameters(Navigation.BaseUri, filters);
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -199,7 +213,7 @@ else
             }
 
             await Api.DeletePostAsync(post.Id);
-            Navigation.NavigateTo(GetVehicleDiscussionsUrl(post));
+            Navigation.NavigateTo(GetVehicleDiscussionsUrl(post.Make, post.Model, post.Year));
         }
         catch (Exception ex)
         {

@@ -7,6 +7,8 @@ namespace UI.Serialization;
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(RegisterRequest))]
 [JsonSerializable(typeof(LoginRequest))]
+[JsonSerializable(typeof(UpdateProfileRequest))]
+[JsonSerializable(typeof(ChangePasswordRequest))]
 [JsonSerializable(typeof(UserResponse))]
 [JsonSerializable(typeof(AuthResponse))]
 [JsonSerializable(typeof(VehicleMakeResponse[]))]
@@ -20,5 +22,6 @@ namespace UI.Serialization;
 [JsonSerializable(typeof(GlobalConfig))]
 [JsonSerializable(typeof(AdminUserResponse[]))]
 [JsonSerializable(typeof(UpdateUserRoleRequest))]
+[JsonSerializable(typeof(UpdateUserDisabledRequest))]
 [JsonSerializable(typeof(ImageResponse))]
 public sealed partial class ClientJsonContext : JsonSerializerContext;

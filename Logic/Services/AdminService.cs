@@ -23,7 +23,8 @@ public sealed class AdminService(
             .Select(
                 user => user.Id,
                 user => user.Email,
-                user => user.DisplayName)
+                user => user.DisplayName,
+                user => user.IsDisabled)
             .JoinSubquery<UserRoleRow, AdminRoleRow>(
                 JoinType.Left,
                 roles => roles
@@ -52,7 +53,8 @@ public sealed class AdminService(
                 string.Equals(
                     user.RoleName,
                     RoleNames.Admin,
-                    StringComparison.Ordinal)));
+                    StringComparison.Ordinal),
+                user.IsDisabled));
         }
         return result;
     }
@@ -94,9 +96,25 @@ public sealed class AdminService(
                             isAdmin ? RoleNames.Admin : RoleNames.User));
                 await context.ExecuteAsync(addRole, cancellationToken);
 
+                var updateSecurityStamp = pipeline.Build(builder =>
+                    builder.CreateUpdate<UserRow>()
+                        .Set(row => row.SecurityStamp, Guid.NewGuid().ToString("N"))
+                        .Where(row => row.Id, WhereOperator.Equal, userId));
+                await context.ExecuteAsync(updateSecurityStamp, cancellationToken);
+
                 return true;
             },
             cancellationToken);
+    }
+
+    public async Task<bool> UpdateUserDisabledAsync(
+        Guid userId, bool isDisabled, CancellationToken cancellationToken)
+    {
+        var query = pipeline.Build(builder => builder.CreateUpdate<UserRow>()
+            .Set(row => row.IsDisabled, isDisabled)
+            .Set(row => row.SecurityStamp, Guid.NewGuid().ToString("N"))
+            .Where(row => row.Id, WhereOperator.Equal, userId));
+        return await database.ExecuteAsync(query, cancellationToken) > 0;
     }
 
     public async Task<bool> DeletePostAsync(
@@ -138,6 +156,7 @@ public sealed class AdminService(
         public string? Email { get; init; }
         public string DisplayName { get; init; } = "";
         public string? RoleName { get; init; }
+        public bool IsDisabled { get; init; }
     }
 
     [Table("asp_net_user_roles")]

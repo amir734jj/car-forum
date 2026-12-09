@@ -2,6 +2,7 @@ using Models;
 using Logic.Services;
 using Shared;
 using Microsoft.AspNetCore.Http.HttpResults;
+using System.Security.Claims;
 
 namespace Api.Endpoints;
 
@@ -66,5 +67,34 @@ public static class AdminEndpoints
                 id, request.IsAdmin, cancellationToken);
             return updated ? TypedResults.NoContent() : TypedResults.NotFound();
         }).WithSummary("Promote or demote a user");
+
+        group.MapPut("/users/{id:guid}/disabled", async Task<Results<
+                NoContent, NotFound, BadRequest<string>>> (
+            Guid id,
+            UpdateUserDisabledRequest request,
+            HttpContext context,
+            IAdminService adminService,
+            CancellationToken cancellationToken) =>
+        {
+            if (request.IsDisabled
+                && Guid.TryParse(
+                    context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var adminId)
+                && adminId == id)
+            {
+                return TypedResults.BadRequest("You cannot disable your own account.");
+            }
+
+            var updated = await adminService.UpdateUserDisabledAsync(
+                id, request.IsDisabled, cancellationToken);
+            if (!updated)
+            {
+                return TypedResults.NotFound();
+            }
+
+            return TypedResults.NoContent();
+        })
+            .WithName("UpdateUserDisabled")
+            .WithSummary("Enable or disable a user account")
+            .WithDescription("Disabling an account prevents sign-in and invalidates its active access tokens.");
     }
 }

@@ -76,6 +76,31 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateLifetime = true,
             ClockSkew = TimeSpan.Zero
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var principal = context.Principal;
+                var userId = principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                var tokenSecurityStamp = principal?
+                    .FindFirst(JwtTokenService.SecurityStampClaimType)?.Value;
+                if (userId is null || tokenSecurityStamp is null)
+                {
+                    context.Fail("The access token is no longer valid.");
+                    return;
+                }
+
+                var userManager = context.HttpContext.RequestServices
+                    .GetRequiredService<UserManager<ApplicationUser>>();
+                var user = await userManager.FindByIdAsync(userId);
+                if (user is null || user.IsDisabled
+                    || !string.Equals(
+                        user.SecurityStamp ?? "", tokenSecurityStamp, StringComparison.Ordinal))
+                {
+                    context.Fail("The account is disabled or the access token is no longer valid.");
+                }
+            }
+        };
     });
 builder.Services.AddAuthorization(options =>
     options.AddPolicy(RoleNames.Admin, policy => policy.RequireRole(RoleNames.Admin)));

@@ -9,6 +9,16 @@ public interface IForumApi
     Task<ApiResponse<UserResponse>> GetCurrentUserAsync(
         CancellationToken cancellationToken = default);
 
+    [Put("/api/auth/profile")]
+    Task<UserResponse> UpdateProfileAsync(
+        [Body] UpdateProfileRequest request,
+        CancellationToken cancellationToken = default);
+
+    [Post("/api/auth/change-password")]
+    Task<AuthResponse> ChangePasswordAsync(
+        [Body] ChangePasswordRequest request,
+        CancellationToken cancellationToken = default);
+
     [Post("/api/auth/register")]
     Task<AuthResponse> RegisterAsync(
         [Body] RegisterRequest request, CancellationToken cancellationToken = default);
@@ -79,5 +89,11 @@ public interface IForumApi
     Task<IApiResponse> UpdateUserRoleAsync(
         Guid userId,
         [Body] UpdateUserRoleRequest request,
+        CancellationToken cancellationToken = default);
+
+    [Put("/api/admin/users/{userId}/disabled")]
+    Task<IApiResponse> UpdateUserDisabledAsync(
+        Guid userId,
+        [Body] UpdateUserDisabledRequest request,
         CancellationToken cancellationToken = default);
 }

@@ -15,6 +15,20 @@ public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
             : response.Content;
     }
 
+    public Task<UserResponse> UpdateProfileAsync(
+        UpdateProfileRequest request,
+        CancellationToken cancellationToken = default) =>
+        api.UpdateProfileAsync(request, cancellationToken);
+
+    public async Task<AuthResponse> ChangePasswordAsync(
+        ChangePasswordRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await api.ChangePasswordAsync(request, cancellationToken);
+        await tokens.SetAsync(response.AccessToken);
+        return response;
+    }
+
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
         var response = await api.RegisterAsync(request);
@@ -94,20 +108,35 @@ public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
             userId, new UpdateUserRoleRequest { IsAdmin = isAdmin });
         await response.EnsureSuccessfulAsync();
     }
+
+    public async Task UpdateUserDisabledAsync(Guid userId, bool isDisabled)
+    {
+        using var response = await api.UpdateUserDisabledAsync(
+            userId, new UpdateUserDisabledRequest { IsDisabled = isDisabled });
+        await response.EnsureSuccessfulAsync();
+    }
 }
 
-public sealed class ForumAppState(ForumApiClient api)
+public sealed class ForumAppState(ForumApiClient api, AccessTokenStore tokens)
 {
     public UserResponse? CurrentUser { get; private set; }
     public bool Loaded { get; private set; }
 
     public event Action? Changed;
 
+    private bool _tokenClearSubscribed;
+
     public async Task InitializeAsync()
     {
         if (Loaded)
         {
             return;
+        }
+
+        if (!_tokenClearSubscribed)
+        {
+            tokens.TokenCleared += OnTokenCleared;
+            _tokenClearSubscribed = true;
         }
 
         CurrentUser = await api.GetCurrentUserAsync();
@@ -120,6 +149,16 @@ public sealed class ForumAppState(ForumApiClient api)
 
     public async Task RegisterAsync(RegisterRequest request) =>
         SetUser((await api.RegisterAsync(request)).User);
+
+    public void UpdateCurrentUser(UserResponse user) => SetUser(user);
+
+    private void OnTokenCleared()
+    {
+        if (CurrentUser is not null)
+        {
+            SetUser(null);
+        }
+    }
 
     public async Task LogoutAsync()
     {

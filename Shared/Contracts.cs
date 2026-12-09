@@ -25,8 +25,29 @@ public sealed record LoginRequest
     public required string Password { get; init; }
 }
 
-/// <summary>The signed-in user's public profile.</summary>
-public sealed record UserResponse(Guid Id, string Email, string DisplayName, bool IsAdmin);
+/// <summary>Changes the signed-in user's display name and bio.</summary>
+public sealed record UpdateProfileRequest
+{
+    [Required, StringLength(100, MinimumLength = 2)]
+    public required string DisplayName { get; init; }
+
+    [StringLength(500)]
+    public string Bio { get; init; } = "";
+}
+
+/// <summary>Changes the signed-in user's password.</summary>
+public sealed record ChangePasswordRequest
+{
+    [Required, StringLength(100)]
+    public required string CurrentPassword { get; init; }
+
+    [Required, StringLength(100, MinimumLength = 8)]
+    public required string NewPassword { get; init; }
+}
+
+/// <summary>The signed-in user's profile.</summary>
+public sealed record UserResponse(
+    Guid Id, string Email, string DisplayName, string Bio, bool IsAdmin);
 
 /// <summary>A signed-in user and bearer token returned by authentication endpoints.</summary>
 public sealed record AuthResponse(UserResponse User, string AccessToken);
@@ -110,10 +131,17 @@ public sealed class GlobalConfig
 }
 
 /// <summary>An account shown in the administration panel.</summary>
-public sealed record AdminUserResponse(Guid Id, string Email, string DisplayName, bool IsAdmin);
+public sealed record AdminUserResponse(
+    Guid Id, string Email, string DisplayName, bool IsAdmin, bool IsDisabled);
 
 /// <summary>Payload used by administrators to change an account role.</summary>
 public sealed record UpdateUserRoleRequest
 {
     public required bool IsAdmin { get; init; }
+}
+
+/// <summary>Payload used by administrators to enable or disable an account.</summary>
+public sealed record UpdateUserDisabledRequest
+{
+    public required bool IsDisabled { get; init; }
 }

@@ -46,7 +46,8 @@ public static class AuthEndpoints
             CancellationToken cancellationToken) =>
         {
             var user = await userManager.FindByEmailAsync(request.Email.Trim());
-            if (user is null || !await userManager.CheckPasswordAsync(user, request.Password))
+            if (user is null || user.IsDisabled
+                || !await userManager.CheckPasswordAsync(user, request.Password))
             {
                 return TypedResults.Unauthorized();
             }
@@ -71,10 +72,77 @@ public static class AuthEndpoints
                 : TypedResults.Ok(await ToResponseAsync(user, userManager));
         }).RequireAuthorization()
           .WithSummary("Get the current user");
+
+        group.MapPut("/profile", async Task<Results<
+                Ok<UserResponse>, UnauthorizedHttpResult, BadRequest<string>>> (
+            UpdateProfileRequest request,
+            HttpContext context,
+            UserManager<ApplicationUser> userManager,
+            CancellationToken cancellationToken) =>
+        {
+            var user = await userManager.GetUserAsync(context.User);
+            if (user is null)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            var displayName = request.DisplayName.Trim();
+            if (displayName.Length < 2)
+            {
+                return TypedResults.BadRequest("Display name must be at least 2 characters.");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            user.DisplayName = displayName;
+            user.Bio = request.Bio?.Trim() ?? "";
+            var result = await userManager.UpdateAsync(user);
+            if (!result.Succeeded)
+            {
+                return TypedResults.BadRequest(FormatIdentityErrors(result));
+            }
+
+            return TypedResults.Ok(await ToResponseAsync(user, userManager));
+        }).RequireAuthorization()
+          .WithName("UpdateCurrentUserProfile")
+          .WithSummary("Update the signed-in user's display name and bio")
+          .WithDescription("Updates the authenticated user's display name and bio.");
+
+        group.MapPost("/change-password", async Task<Results<
+                Ok<AuthResponse>, UnauthorizedHttpResult, BadRequest<string>>> (
+            ChangePasswordRequest request,
+            HttpContext context,
+            UserManager<ApplicationUser> userManager,
+            IJwtTokenService tokens,
+            CancellationToken cancellationToken) =>
+        {
+            var user = await userManager.GetUserAsync(context.User);
+            if (user is null)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = await userManager.ChangePasswordAsync(
+                user, request.CurrentPassword, request.NewPassword);
+            if (!result.Succeeded)
+            {
+                return TypedResults.BadRequest(FormatIdentityErrors(result));
+            }
+
+            return TypedResults.Ok(new AuthResponse(
+                await ToResponseAsync(user, userManager),
+                await tokens.CreateTokenAsync(user, cancellationToken)));
+        }).RequireAuthorization()
+          .WithName("ChangeCurrentUserPassword")
+          .WithSummary("Change the signed-in user's password")
+          .WithDescription("Changes the password after verifying the current password and refreshes the current access token.");
     }
+
+    private static string FormatIdentityErrors(IdentityResult result) =>
+        string.Join(" ", result.Errors.Select(error => error.Description));
 
     private static async Task<UserResponse> ToResponseAsync(
         ApplicationUser user, UserManager<ApplicationUser> userManager) =>
-        new(user.Id, user.Email ?? "", user.DisplayName,
+        new(user.Id, user.Email ?? "", user.DisplayName, user.Bio,
             await userManager.IsInRoleAsync(user, RoleNames.Admin));
 }

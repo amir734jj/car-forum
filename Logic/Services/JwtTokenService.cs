@@ -14,6 +14,8 @@ public sealed class JwtTokenService(
     IConfiguration configuration,
     UserManager<ApplicationUser> userManager) : IJwtTokenService
 {
+    public const string SecurityStampClaimType = "security_stamp";
+
     public async Task<string> CreateTokenAsync(
         ApplicationUser user, CancellationToken cancellationToken)
     {
@@ -29,7 +31,8 @@ public sealed class JwtTokenService(
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.DisplayName),
-            new(ClaimTypes.Email, user.Email ?? "")
+            new(ClaimTypes.Email, user.Email ?? ""),
+            new(SecurityStampClaimType, user.SecurityStamp ?? "")
         };
         claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
 

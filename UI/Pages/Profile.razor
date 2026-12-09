@@ -1,0 +1,204 @@
+@page "/profile"
+@using System.ComponentModel.DataAnnotations
+@inject ForumApiClient Api
+@inject ForumAppState State
+@inject NavigationManager Navigation
+
+<PageTitle>Profile</PageTitle>
+
+@if (_loading)
+{
+    <div class="text-center py-5"><HxSpinner Color="ThemeColor.Primary" /></div>
+}
+else if (!string.IsNullOrWhiteSpace(_loadError))
+{
+    <HxAlert Color="ThemeColor.Danger">@_loadError</HxAlert>
+}
+else if (State.CurrentUser is not null)
+{
+    <h1 class="h2 mb-4">Profile</h1>
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <HxCard CssClass="border-0 shadow-sm" BodyCssClass="p-4">
+                <BodyTemplate>
+                    <HxCardTitle HtmlElement="h2" CssClass="h4">Personal details</HxCardTitle>
+                    <p class="text-body-secondary">@State.CurrentUser?.Email</p>
+                    @if (!string.IsNullOrWhiteSpace(_profileMessage))
+                    {
+                        <HxAlert Color="ThemeColor.Success">@_profileMessage</HxAlert>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_profileError))
+                    {
+                        <HxAlert Color="ThemeColor.Danger">@_profileError</HxAlert>
+                    }
+                    <EditForm Model="_profile" OnValidSubmit="SaveProfileAsync">
+                        <DataAnnotationsValidator />
+                        <HxInputText Label="Name" CssClass="mb-3" @bind-Value="_profile.DisplayName" />
+                        <HxInputTextArea Label="Bio" rows="5" @bind-Value="_profile.Bio" />
+                        <div class="form-text mb-3">Up to 500 characters.</div>
+                        <ValidationSummary />
+                        <HxSubmit Color="ThemeColor.Primary" Text="Save profile"
+                                  Enabled="@(!_savingProfile)" />
+                    </EditForm>
+                </BodyTemplate>
+            </HxCard>
+        </div>
+        <div class="col-lg-5">
+            <HxCard CssClass="border-0 shadow-sm" BodyCssClass="p-4">
+                <BodyTemplate>
+                    <HxCardTitle HtmlElement="h2" CssClass="h4">Change password</HxCardTitle>
+                    @if (!string.IsNullOrWhiteSpace(_passwordMessage))
+                    {
+                        <HxAlert Color="ThemeColor.Success">@_passwordMessage</HxAlert>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_passwordError))
+                    {
+                        <HxAlert Color="ThemeColor.Danger">@_passwordError</HxAlert>
+                    }
+                    <EditForm Model="_password" OnValidSubmit="ChangePasswordAsync">
+                        <DataAnnotationsValidator />
+                        <HxInputText Label="Current password" Type="InputType.Password"
+                                     CssClass="mb-3" @bind-Value="_password.CurrentPassword" />
+                        <HxInputText Label="New password" Type="InputType.Password"
+                                     CssClass="mb-3" @bind-Value="_password.NewPassword" />
+                        <HxInputText Label="Confirm new password" Type="InputType.Password"
+                                     CssClass="mb-3" @bind-Value="_password.ConfirmPassword" />
+                        <ValidationSummary />
+                        <HxSubmit Color="ThemeColor.Primary" Text="Change password"
+                                  Enabled="@(!_changingPassword)" />
+                    </EditForm>
+                </BodyTemplate>
+            </HxCard>
+        </div>
+    </div>
+}
+
+@code {
+    private ProfileEditor _profile = new();
+    private PasswordEditor _password = new();
+    private bool _loading = true;
+    private bool _savingProfile;
+    private bool _changingPassword;
+    private string? _loadError;
+    private string? _profileMessage;
+    private string? _profileError;
+    private string? _passwordMessage;
+    private string? _passwordError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await State.InitializeAsync();
+            if (State.CurrentUser is not { } user)
+            {
+                Navigation.NavigateTo("/account");
+                return;
+            }
+
+            _profile = new ProfileEditor
+            {
+                DisplayName = user.DisplayName,
+                Bio = user.Bio
+            };
+        }
+        catch (Exception ex)
+        {
+            _loadError = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        if (_savingProfile)
+        {
+            return;
+        }
+
+        _savingProfile = true;
+        _profileMessage = null;
+        _profileError = null;
+        try
+        {
+            var user = await Api.UpdateProfileAsync(new UpdateProfileRequest
+            {
+                DisplayName = _profile.DisplayName,
+                Bio = _profile.Bio
+            });
+            State.UpdateCurrentUser(user);
+            _profile.DisplayName = user.DisplayName;
+            _profile.Bio = user.Bio;
+            _profileMessage = "Your profile has been updated.";
+        }
+        catch (Exception ex)
+        {
+            _profileError = ex.Message;
+        }
+        finally
+        {
+            _savingProfile = false;
+        }
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        if (_changingPassword)
+        {
+            return;
+        }
+
+        _passwordMessage = null;
+        _passwordError = null;
+        if (_password.NewPassword != _password.ConfirmPassword)
+        {
+            _passwordError = "The new passwords do not match.";
+            return;
+        }
+
+        _changingPassword = true;
+        try
+        {
+            var response = await Api.ChangePasswordAsync(new ChangePasswordRequest
+            {
+                CurrentPassword = _password.CurrentPassword,
+                NewPassword = _password.NewPassword
+            });
+            State.UpdateCurrentUser(response.User);
+            _password = new PasswordEditor();
+            _passwordMessage = "Your password has been changed.";
+        }
+        catch (Exception ex)
+        {
+            _passwordError = ex.Message;
+        }
+        finally
+        {
+            _changingPassword = false;
+        }
+    }
+
+    private sealed class ProfileEditor
+    {
+        [Required, StringLength(100, MinimumLength = 2)]
+        public string DisplayName { get; set; } = "";
+
+        [StringLength(500)]
+        public string Bio { get; set; } = "";
+    }
+
+    private sealed class PasswordEditor
+    {
+        [Required]
+        public string CurrentPassword { get; set; } = "";
+
+        [Required, StringLength(100, MinimumLength = 8)]
+        public string NewPassword { get; set; } = "";
+
+        [Required]
+        public string ConfirmPassword { get; set; } = "";
+    }
+}
