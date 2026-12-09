@@ -37,19 +37,21 @@ public sealed class SpacesImageObjectStorage : IImageObjectStorage, IDisposable
         }
 
         var serviceUrl = new UriBuilder(uri) { Path = "", Query = "", Fragment = "" }.Uri;
+        var signingRegion = configuration["SPACES_REGION"] ?? "auto";
         if (uri.Host.EndsWith(".digitaloceanspaces.com", StringComparison.OrdinalIgnoreCase))
         {
             var parts = uri.Host[..^".digitaloceanspaces.com".Length].Split('.');
-            if (parts.Length >= 2)
+            if (parts.Length > 0)
             {
-                serviceUrl = new Uri($"https://{parts[^1]}.digitaloceanspaces.com");
+                signingRegion = parts[^1];
+                serviceUrl = new Uri($"https://{signingRegion}.digitaloceanspaces.com");
             }
         }
 
         _client = new AmazonS3Client(key, secret, new AmazonS3Config
         {
             ServiceURL = serviceUrl.AbsoluteUri,
-            AuthenticationRegion = "us-east-1",
+            AuthenticationRegion = signingRegion,
             ForcePathStyle = true,
             RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
             ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED
@@ -59,17 +61,25 @@ public sealed class SpacesImageObjectStorage : IImageObjectStorage, IDisposable
     public async Task UploadAsync(
         string key, Stream content, string contentType, CancellationToken cancellationToken)
     {
-        await Client.PutObjectAsync(new PutObjectRequest
+        try
         {
-            BucketName = BucketName,
-            Key = key,
-            InputStream = content,
-            ContentType = contentType,
-            AutoCloseStream = false,
-            UseChunkEncoding = false,
-            DisablePayloadSigning = true,
-            Headers = { CacheControl = "private, max-age=3600" }
-        }, cancellationToken);
+            await Client.PutObjectAsync(new PutObjectRequest
+            {
+                BucketName = BucketName,
+                Key = key,
+                InputStream = content,
+                ContentType = contentType,
+                AutoCloseStream = false,
+                UseChunkEncoding = false,
+                DisablePayloadSigning = true,
+                Headers = { CacheControl = "private, max-age=3600" }
+            }, cancellationToken);
+        }
+        catch (AmazonS3Exception exception)
+        {
+            throw new ImageObjectStorageException(
+                $"S3 upload failed with {exception.ErrorCode}.", exception);
+        }
     }
 
     public async Task<ImageContent?> OpenReadAsync(string key, CancellationToken cancellationToken)
@@ -115,3 +125,6 @@ public sealed class SpacesImageObjectStorage : IImageObjectStorage, IDisposable
 
     public void Dispose() => _client?.Dispose();
 }
+
+public sealed class ImageObjectStorageException(string message, Exception innerException)
+    : Exception(message, innerException);

@@ -4,7 +4,7 @@
 
 <PageTitle>Car Forum</PageTitle>
 
-<section class="hero rounded-4 p-4 p-lg-5 mb-4 text-white">
+<section class="hero rounded-4 p-4 p-lg-5 mb-4">
     <div class="col-lg-8">
         <h1 class="display-5 fw-bold">Find a car. Start a conversation.</h1>
         <p class="lead mb-0">Type a make, model, and year such as “Honda Civic 2026”.</p>
@@ -39,7 +39,8 @@
                 <BodyTemplate>
                     <HxCardTitle HtmlElement="h2" CssClass="h4">@_selectedCar.Year @_selectedCar.Make @_selectedCar.Model</HxCardTitle>
                     <HxButton Text="Add to my garage" Color="ThemeColor.Secondary"
-                              OnClick="AddSelectedToGarageAsync" Enabled="@(!_savingGarage && State.CurrentUser is not null)" />
+                              OnClick="AddSelectedToGarageAsync" Spinner="_savingGarage"
+                              Enabled="@(!_savingGarage && State.CurrentUser is not null)" />
                     @if (State.CurrentUser is null)
                     {
                         <div class="small text-body-secondary mt-2">
@@ -67,7 +68,8 @@
                             <HxInputTextArea Label="Post" CssClass="mb-3" rows="5" @bind-Value="_post.Body" />
                             <ImageUpload @key="_post" @ref="_postImages" Disabled="_posting" />
                             <ValidationSummary />
-                            <HxSubmit Text="Publish post" Color="ThemeColor.Primary" Enabled="!_posting" />
+                            <HxSubmit Text="@(_posting ? "Publishing…" : "Publish post")"
+                                      Spinner="_posting" Color="ThemeColor.Primary" Enabled="!_posting" />
                         </EditForm>
                     }
                 </BodyTemplate>

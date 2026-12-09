@@ -100,6 +100,17 @@ public interface IForumApi
         Guid carId, CancellationToken cancellationToken = default);
 
     [Multipart]
+    [Post("/api/users/me/garage/{carId}/photo")]
+    Task<IApiResponse> UploadGaragePhotoAsync(
+        Guid carId,
+        [AliasAs("file")] StreamPart file,
+        CancellationToken cancellationToken = default);
+
+    [Delete("/api/users/me/garage/{carId}/photo")]
+    Task<IApiResponse> DeleteGaragePhotoAsync(
+        Guid carId, CancellationToken cancellationToken = default);
+
+    [Multipart]
     [Post("/api/users/me/avatar")]
     Task<IApiResponse> UploadAvatarAsync(
         [AliasAs("file")] StreamPart file,

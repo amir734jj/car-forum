@@ -48,7 +48,17 @@ public sealed class ImageService(
         await database.ExecuteAsync(query, cancellationToken);
 
         await using var stream = new MemoryStream(content, writable: false);
-        await storage.UploadAsync(key, stream, contentType, cancellationToken);
+        try
+        {
+            await storage.UploadAsync(key, stream, contentType, cancellationToken);
+        }
+        catch
+        {
+            var delete = pipeline.Build(builder => builder.CreateDelete<ImageRow>()
+                .Where(row => row.Id, WhereOperator.Equal, id));
+            await database.ExecuteAsync(delete, CancellationToken.None);
+            throw;
+        }
         return new(id, ImageUrl(id));
     }
 
@@ -112,6 +122,101 @@ public sealed class ImageService(
         return string.IsNullOrWhiteSpace(key)
             ? null
             : await storage.OpenReadAsync(key, cancellationToken);
+    }
+
+    public async Task UploadGaragePhotoAsync(
+        Guid ownerId, Guid carId, byte[] content, CancellationToken cancellationToken)
+    {
+        if (content.Length == 0 || content.LongLength > ImageUploadLimits.MaxFileBytes)
+        {
+            throw new ImageValidationException("Garage pictures must be between 1 byte and 5 MB.");
+        }
+
+        var existingQuery = pipeline.Build(builder => builder.CreateSelect<GarageCarRow>()
+            .Select([row => row.CustomPhotoObjectKey])
+            .Where(row => row.Id, WhereOperator.Equal, carId)
+            .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
+        var previousKey = await database.ExecuteAsync(existingQuery,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<string?>(
+                existingQuery.Sql, existingQuery.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
+
+        var ownershipQuery = pipeline.Build(builder => builder.CreateSelect<GarageCarRow>()
+            .Select([row => row.Id])
+            .Where(row => row.Id, WhereOperator.Equal, carId)
+            .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
+        var ownsCar = await database.ExecuteAsync(ownershipQuery,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(
+                ownershipQuery.Sql, ownershipQuery.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
+        if (ownsCar is null)
+        {
+            throw new ImageValidationException("The garage car was not found.");
+        }
+
+        var (contentType, extension) = Identify(content);
+        var key = $"car-forum/garage/{ownerId:N}/{carId:N}-{Guid.NewGuid():N}.{extension}";
+        await using var stream = new MemoryStream(content, writable: false);
+        await storage.UploadAsync(key, stream, contentType, cancellationToken);
+
+        var update = pipeline.Build(builder => builder.CreateUpdate<GarageCarRow>()
+            .Set(row => row.CustomPhotoObjectKey, key)
+            .Where(row => row.Id, WhereOperator.Equal, carId)
+            .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
+        try
+        {
+            await database.ExecuteAsync(update, cancellationToken);
+        }
+        catch
+        {
+            await DeleteUnreferencedObjectAsync(key);
+            throw;
+        }
+
+        if (!string.IsNullOrWhiteSpace(previousKey))
+        {
+            await storage.DeleteAsync(previousKey, cancellationToken);
+        }
+    }
+
+    public async Task<ImageContent?> OpenGaragePhotoAsync(
+        Guid carId, CancellationToken cancellationToken)
+    {
+        var query = pipeline.Build(builder => builder.CreateSelect<GarageCarRow>()
+            .Select([row => row.CustomPhotoObjectKey])
+            .Where(row => row.Id, WhereOperator.Equal, carId));
+        var key = await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<string?>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
+        return string.IsNullOrWhiteSpace(key)
+            ? null
+            : await storage.OpenReadAsync(key, cancellationToken);
+    }
+
+    public async Task<bool> DeleteGaragePhotoAsync(
+        Guid ownerId, Guid carId, CancellationToken cancellationToken)
+    {
+        var query = pipeline.Build(builder => builder.CreateSelect<GarageCarRow>()
+            .Select([row => row.CustomPhotoObjectKey])
+            .Where(row => row.Id, WhereOperator.Equal, carId)
+            .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
+        var key = await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<string?>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return false;
+        }
+
+        var update = pipeline.Build(builder => builder.CreateUpdate<GarageCarRow>()
+            .Set(row => row.CustomPhotoObjectKey, null)
+            .Where(row => row.Id, WhereOperator.Equal, carId)
+            .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
+        await database.ExecuteAsync(update, cancellationToken);
+        await DeleteUnreferencedObjectAsync(key);
+        return true;
     }
 
     public async Task<ImageContent?> OpenReadAsync(Guid id, CancellationToken cancellationToken)
@@ -258,6 +363,19 @@ public sealed class ImageService(
             ImageMediaTypes.Webp => (ImageMediaTypes.Webp, "webp"),
             _ => throw new ImageValidationException("Only JPEG, PNG, GIF and WebP images are supported.")
         };
+    }
+
+    private async Task DeleteUnreferencedObjectAsync(string key)
+    {
+        try
+        {
+            await storage.DeleteAsync(key, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception,
+                "Unable to remove unreferenced image object {ObjectKey}.", key);
+        }
     }
 }
 

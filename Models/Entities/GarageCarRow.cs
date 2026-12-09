@@ -24,6 +24,9 @@ public sealed class GarageCarRow : IEntity
     [Dapper.UseColumnAttribute, Column("photo_url")]
     public string? PhotoUrl { get; set; }
 
+    [Dapper.UseColumnAttribute, Column("custom_photo_object_key")]
+    public string? CustomPhotoObjectKey { get; set; }
+
     [Dapper.UseColumnAttribute, Column("created_at")]
     public DateTimeOffset CreatedAt { get; set; }
 }

@@ -126,6 +126,10 @@ public static class ImageEndpoints
         {
             return InvalidImage(exception.Message);
         }
+        catch (ImageObjectStorageException)
+        {
+            return StorageWriteFailed();
+        }
     }
 
     private static ProblemHttpResult StorageUnavailable() =>
@@ -140,4 +144,10 @@ public static class ImageEndpoints
     private static ProblemHttpResult TooLarge() =>
         TypedResults.Problem(statusCode: StatusCodes.Status413PayloadTooLarge,
             title: "Image too large", detail: "Each image must be no larger than 5 MB.");
+
+    private static ProblemHttpResult StorageWriteFailed() =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status502BadGateway,
+            title: "Image storage request failed",
+            detail: "The image store rejected the upload. Check the configured endpoint and signing region.");
 }

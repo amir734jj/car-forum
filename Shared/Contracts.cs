@@ -143,7 +143,8 @@ public sealed record ProfileCommentResponse(
 
 /// <summary>A car saved in a user's garage.</summary>
 public sealed record GarageCarResponse(
-    Guid Id, string Make, string Model, int Year, string PhotoUrl, DateTimeOffset CreatedAt);
+    Guid Id, string Make, string Model, int Year, string PhotoUrl, bool HasCustomPhoto,
+    DateTimeOffset CreatedAt);
 
 /// <summary>A car to add to the current user's garage.</summary>
 public sealed record AddGarageCarRequest

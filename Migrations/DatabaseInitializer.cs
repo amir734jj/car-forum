@@ -155,6 +155,7 @@ public sealed class InitialSchemaMigration(
                 .Column(row => row.Model, ColumnType.Text, nullable: false, length: 100)
                 .Column(row => row.Year, ColumnType.Integer, nullable: false)
                 .Column(row => row.PhotoUrl, ColumnType.Text)
+                .Column(row => row.CustomPhotoObjectKey, ColumnType.Text, length: 200)
                 .Column(row => row.CreatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
                 .PrimaryKey(row => row.Id)
                 .ForeignKey<UserRow>([row => row.UserId], [row => row.Id])),

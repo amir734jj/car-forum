@@ -14,6 +14,7 @@ namespace Logic.Services;
 public sealed class UserProfileService(
     DatabaseContext database,
     IForumService forum,
+    IImageService images,
     SqlQueryPipeline pipeline) : IUserProfileService, IApplicationScoped
 {
     public async Task<UserProfileResponse?> GetAsync(
@@ -117,6 +118,7 @@ public sealed class UserProfileService(
     public async Task<bool> DeleteGarageCarAsync(
         Guid userId, Guid carId, CancellationToken cancellationToken)
     {
+        await images.DeleteGaragePhotoAsync(userId, carId, cancellationToken);
         var query = pipeline.Build(builder => builder.CreateDelete<GarageCarRow>()
             .Where(row => row.Id, WhereOperator.Equal, carId)
             .AndWhere(row => row.UserId, WhereOperator.Equal, userId));
@@ -124,7 +126,23 @@ public sealed class UserProfileService(
     }
 
     private static GarageCarResponse MapGarage(GarageCarRow row) =>
-        new(row.Id, row.Make, row.Model, row.Year, row.PhotoUrl ?? "", row.CreatedAt);
+        new(
+            row.Id,
+            row.Make,
+            row.Model,
+            row.Year,
+            row.CustomPhotoObjectKey is null
+                ? row.PhotoUrl ?? ""
+                : CustomGaragePhotoUrl(row),
+            row.CustomPhotoObjectKey is not null,
+            row.CreatedAt);
+
+    private static string CustomGaragePhotoUrl(GarageCarRow row)
+    {
+        var version = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(row.CustomPhotoObjectKey!)))[..12];
+        return $"/api/users/garage/{row.Id}/photo?v={version}";
+    }
 
     public static string AvatarUrl(Guid userId) => $"/api/users/{userId}/avatar";
 }

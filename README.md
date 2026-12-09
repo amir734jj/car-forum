@@ -24,6 +24,8 @@ PostgreSQL, Dapper.AOT, ASP.NET Core Identity, and
 - Open an author profile from any post or comment to see their posts, comments,
   generated/custom avatar, and garage.
 - Add catalog cars to a personal garage.
+- Upload a custom S3-backed photo for each garage car; the catalog photo remains
+  the fallback until an override is uploaded.
 - Use ASP.NET Core Identity with custom Dapper-backed stores.
 - Make the first registered account an administrator; later accounts are regular users.
 - Promote or demote users from the administration page.
@@ -77,9 +79,12 @@ Only these three variables are needed. The application always uses the
 `car-forum` bucket, regardless of a bucket embedded in the configured endpoint.
 For DigitalOcean Spaces, use either the regional endpoint or a bucket hostname;
 the service URL is normalized to the regional endpoint.
+The signing region is derived from the Spaces hostname (`sfo3`, `nyc3`, and so on).
+Cloudflare R2 uses the default `auto` signing region. For other S3-compatible
+providers, set optional `SPACES_REGION` explicitly.
 Use the origin endpoint, not a Spaces CDN hostname, and create the bucket in advance.
 Grant the key GetObject, PutObject and DeleteObject access to `car-forum/images/*`
-and `car-forum/avatars/*`.
+and `car-forum/avatars/*`, plus `car-forum/garage/*`.
 The application does not create buckets or change their access policy; keep the bucket private.
 Uploads go through the authenticated API, so browser-to-bucket CORS configuration is unnecessary.
 

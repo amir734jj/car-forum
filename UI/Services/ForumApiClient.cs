@@ -130,6 +130,22 @@ public sealed class ForumApiClient(
         await response.EnsureSuccessfulAsync();
     }
 
+    public async Task UploadGaragePhotoAsync(
+        Guid carId, Stream stream, string fileName, string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        var file = new StreamPart(stream, fileName, contentType);
+        using var response = await api.UploadGaragePhotoAsync(
+            carId, file, cancellationToken);
+        await response.EnsureSuccessfulAsync();
+    }
+
+    public async Task DeleteGaragePhotoAsync(Guid carId)
+    {
+        using var response = await api.DeleteGaragePhotoAsync(carId);
+        await response.EnsureSuccessfulAsync();
+    }
+
     public async Task UploadAvatarAsync(
         Stream stream, string fileName, string contentType,
         CancellationToken cancellationToken = default)

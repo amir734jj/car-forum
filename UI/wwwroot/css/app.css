@@ -44,12 +44,29 @@ main {
 }
 
 .hero {
-    background:
-        linear-gradient(115deg, rgba(4, 22, 43, .95), rgba(15, 92, 143, .82)),
-        url("https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1600&q=80") center/cover;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background-color: #071b2e;
+    background-image:
+        linear-gradient(105deg, rgba(4, 22, 43, .94) 0%, rgba(4, 22, 43, .70) 48%, rgba(4, 22, 43, .18) 100%),
+        url("../images/hero-car.jpg");
+    background-position: center;
+    background-size: cover;
+    border: 1px solid rgba(255, 255, 255, .10);
+    box-shadow: 0 1rem 2.5rem rgba(4, 22, 43, .18);
+    color: #fff;
     min-height: 240px;
     display: flex;
     align-items: center;
+}
+
+:root[data-bs-theme="dark"] .hero {
+    background-image:
+        linear-gradient(105deg, rgba(1, 10, 20, .92) 0%, rgba(1, 10, 20, .64) 48%, rgba(1, 10, 20, .16) 100%),
+        url("../images/hero-car.jpg");
+    border-color: rgba(255, 255, 255, .08);
+    box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, .30);
 }
 
 .loading-screen {
@@ -60,14 +77,18 @@ main {
     align-items: center;
 }
 
-.post-photo {
-    width: 100%;
-    height: 220px;
+img.post-photo,
+.card-img-top.post-photo {
+    width: 100% !important;
+    height: 220px !important;
+    max-height: 220px !important;
+    aspect-ratio: 16 / 7;
     object-fit: cover;
 }
 
-.post-hero-photo {
-    width: 100%;
+img.post-hero-photo,
+.card-img-top.post-hero-photo {
+    width: 100% !important;
     max-height: 480px;
     object-fit: cover;
 }
@@ -100,6 +121,50 @@ img.avatar.avatar-small {
     width: 100%;
     height: 160px;
     object-fit: cover;
+}
+
+.upload-actions,
+.upload-progress {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+}
+
+.upload-actions {
+    min-height: 2rem;
+    margin-top: .5rem;
+    flex-wrap: wrap;
+}
+
+.upload-progress {
+    color: var(--bs-secondary-color);
+    font-size: .875rem;
+    white-space: nowrap;
+}
+
+.garage-card-body,
+.garage-card-controls {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.garage-card-controls,
+.garage-card-buttons {
+    width: 100%;
+}
+
+.garage-card-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .5rem;
+}
+
+@media (max-width: 575.98px) {
+    .garage-card-buttons > .btn {
+        flex: 1 1 auto;
+    }
 }
 
 .post-title {
