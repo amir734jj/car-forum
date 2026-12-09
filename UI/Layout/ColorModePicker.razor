@@ -1,0 +1,72 @@
+@using Blazored.SessionStorage
+@inject ISessionStorageService Storage
+@inject IJSRuntime JS
+
+<HxSelect TItem="string" TValue="string" Label="Appearance" LabelCssClass="visually-hidden"
+          Data="Preferences" TextSelector="GetPreferenceLabel" ValueSelector="value => value"
+          AutoSort="false" Nullable="false" InputSize="InputSize.Small"
+          @bind-Value="_preference" @bind-Value:after="SavePreferenceAsync"
+          Enabled="@(_ready && !_saving)" />
+@if (_error is not null)
+{
+    <HxAlert Color="ThemeColor.Warning" CssClass="mb-0 small">@_error</HxAlert>
+}
+
+@code {
+    private const string StorageKey = "car-forum-color-mode";
+    private static readonly string[] Preferences = ["system", "light", "dark"];
+    private string _preference = "system";
+    private string? _error;
+    private bool _ready;
+    private bool _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var preference = await Storage.GetItemAsStringAsync(StorageKey);
+            if (preference is not null && !Preferences.Contains(preference))
+            {
+                throw new InvalidDataException("The saved appearance preference is invalid.");
+            }
+
+            _preference = preference ?? "system";
+            await JS.InvokeVoidAsync("carForumColorMode.apply", _preference);
+        }
+        catch (Exception ex)
+        {
+            _error = $"Unable to load appearance preference: {ex.Message}";
+        }
+        finally
+        {
+            _ready = true;
+        }
+    }
+
+    private async Task SavePreferenceAsync()
+    {
+        _error = null;
+        _saving = true;
+        try
+        {
+            await JS.InvokeVoidAsync("carForumColorMode.apply", _preference);
+            await Storage.SetItemAsStringAsync(StorageKey, _preference);
+        }
+        catch (Exception ex)
+        {
+            _error = $"Unable to save appearance preference: {ex.Message}";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private static string GetPreferenceLabel(string preference) => preference switch
+    {
+        "system" => "System",
+        "light" => "Light",
+        "dark" => "Dark",
+        _ => throw new ArgumentOutOfRangeException(nameof(preference))
+    };
+}

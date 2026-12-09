@@ -1,4 +1,5 @@
 @page "/"
+@implements IDisposable
 @inject ForumApiClient Api
 @inject ForumAppState State
 
@@ -18,45 +19,77 @@
 
 <div class="row g-4">
     <div class="col-lg-5">
-        <div class="card shadow-sm border-0">
-            <div class="card-body">
-                <h2 class="h4">Vehicle search</h2>
-                <p class="text-secondary">Use the NHTSA catalog to find a make and model.</p>
+        <HxCard CssClass="shadow-sm border-0">
+            <BodyTemplate>
+                <HxCardTitle HtmlElement="h2" CssClass="h4">Vehicle search</HxCardTitle>
+                <HxCardText CssClass="text-body-secondary">Use the NHTSA catalog to find a make and model.</HxCardText>
+                @if (!string.IsNullOrWhiteSpace(_suggestionsError))
+                {
+                    <HxAlert Color="ThemeColor.Warning">@_suggestionsError</HxAlert>
+                }
                 <div class="mb-3">
-                    <label class="form-label" for="make">Make</label>
-                    <input id="make" class="form-control" @bind="_make" placeholder="Honda" />
+                    <HxAutosuggest Label="Manufacturer (make)" Placeholder="Type a manufacturer"
+                                   TItem="VehicleMakeResponse" TValue="VehicleMakeResponse"
+                                   @bind-Value="_selectedMake" @bind-Value:after="RefreshModelsAsync"
+                                   DataProvider="SuggestMakesAsync" TextSelector="make => make.Name"
+                                   ItemFromValueResolver="make => Task.FromResult(make)"
+                                   Enabled="@(_makes.Length > 0)" MinimumLength="0">
+                        <EmptyTemplate>No matching manufacturers.</EmptyTemplate>
+                    </HxAutosuggest>
                 </div>
                 <div class="row g-3">
                     <div class="col-5">
-                        <label class="form-label" for="year">Year</label>
-                        <input id="year" class="form-control" type="number" min="1900" max="2100"
-                               @bind="_year" />
+                        <HxInputNumber TValue="int" Label="Year" Type="InputType.Number" min="1900" max="2100"
+                                       @bind-Value="_year" @bind-Value:after="RefreshModelsAsync" />
                     </div>
                     <div class="col-7">
-                        <label class="form-label" for="model">Model (optional)</label>
-                        <input id="model" class="form-control" @bind="_model" placeholder="Civic" />
+                        <HxAutosuggest @key="(_selectedMake?.Id, _year)"
+                                       Label="Model (optional)" Placeholder="Type a model"
+                                       TItem="CarSearchResponse" TValue="CarSearchResponse"
+                                       @bind-Value="_selectedModel"
+                                       DataProvider="SuggestModelsAsync" TextSelector="car => car.Model"
+                                       ItemFromValueResolver="car => Task.FromResult(car)"
+                                       Enabled="@(!_loadingModels && HasSelectedMake)" MinimumLength="0">
+                            <EmptyTemplate>No matching models for this manufacturer and year.</EmptyTemplate>
+                            <HintTemplate>
+                                <span role="status">
+                                    @if (_loadingModels)
+                                    {
+                                        <span>Loading models...</span>
+                                    }
+                                    else if (!HasSelectedMake)
+                                    {
+                                        <span>Select a manufacturer and year first.</span>
+                                    }
+                                    else if (_modelSuggestions.Length == 0 && _suggestionsError is null)
+                                    {
+                                        <span>No catalog models found for this manufacturer and year.</span>
+                                    }
+                                </span>
+                            </HintTemplate>
+                        </HxAutosuggest>
                     </div>
                 </div>
                 <HxButton CssClass="mt-3" Color="ThemeColor.Primary" Text="Search cars"
-                          Enabled="!_searching" OnClick="SearchAsync" />
-            </div>
-        </div>
+                          Enabled="@(!_searching && HasSelectedMake)" OnClick="SearchAsync" />
+            </BodyTemplate>
+        </HxCard>
 
         @if (_cars.Length > 0)
         {
             <div class="vstack gap-2 mt-3">
                 @foreach (var car in _cars)
                 {
-                    <div class="card">
-                        <div class="card-body d-flex align-items-center justify-content-between gap-3">
+                    <HxCard BodyCssClass="d-flex align-items-center justify-content-between gap-3">
+                        <BodyTemplate>
                             <div>
                                 <strong>@car.Year @car.Make @car.Model</strong>
-                                <div class="small text-secondary">Catalog model @car.ModelId</div>
+                                <div class="small text-body-secondary">Catalog model @car.ModelId</div>
                             </div>
-                            <HxButton Text="Discuss" Size="ButtonSize.Small" Color="ThemeColor.Dark"
+                            <HxButton Text="View discussions" Size="ButtonSize.Small" Color="ThemeColor.Dark"
                                       OnClick="() => SelectCar(car)" />
-                        </div>
-                    </div>
+                        </BodyTemplate>
+                    </HxCard>
                 }
             </div>
         }
@@ -65,63 +98,54 @@
     <div class="col-lg-7">
         @if (_selectedCar is not null)
         {
-            <div class="card border-primary shadow-sm mb-4">
-                <div class="card-body">
+            <HxCard CssClass="border-primary shadow-sm mb-4">
+                <BodyTemplate>
                     <div class="d-flex justify-content-between align-items-start gap-3">
                         <div>
-                            <span class="badge text-bg-primary">New discussion</span>
-                            <h2 class="h4 mt-2">@_selectedCar.Year @_selectedCar.Make @_selectedCar.Model</h2>
+                            <HxBadge Color="ThemeColor.Primary">New discussion</HxBadge>
+                            <HxCardTitle HtmlElement="h2" CssClass="h4 mt-2">@_selectedCar.Year @_selectedCar.Make @_selectedCar.Model</HxCardTitle>
                         </div>
                         <HxButton Text="Cancel" Size="ButtonSize.Small" Outline="true"
                                   Color="ThemeColor.Secondary" OnClick="ClearSelection" />
                     </div>
                     @if (State.CurrentUser is null)
                     {
-                        <p class="mb-0"> <a href="/account">Sign in</a> to post about this car.</p>
+                        <HxCardText CssClass="mb-0"><a href="/account">Sign in</a> to post about this car.</HxCardText>
                     }
                     else
                     {
                         <EditForm Model="_post" OnValidSubmit="CreatePostAsync">
                             <DataAnnotationsValidator />
-                            <div class="mb-3">
-                                <label class="form-label">Title</label>
-                                <InputText class="form-control" @bind-Value="_post.Title" />
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Post</label>
-                                <InputTextArea class="form-control" rows="5" @bind-Value="_post.Body" />
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">VIN (optional)</label>
-                                <InputText class="form-control text-uppercase" maxlength="17"
-                                           @bind-Value="_post.Vin" />
-                                <div class="form-text">A VIN lets us fetch the first retail photo from Auto.dev.</div>
-                            </div>
+                            <HxInputText Label="Title" CssClass="mb-3" @bind-Value="_post.Title" />
+                            <HxInputTextArea Label="Post" CssClass="mb-3" rows="5" @bind-Value="_post.Body" />
+                            <HxInputText Label="VIN (optional)" CssClass="mb-3" InputCssClass="text-uppercase"
+                                         MaxLength="17" @bind-Value="_post.Vin"
+                                         Hint="A VIN lets us fetch the first retail photo from Auto.dev." />
                             <ValidationSummary />
                             <HxSubmit Text="Publish post" Color="ThemeColor.Primary"
                                       Enabled="!_posting" />
                         </EditForm>
                     }
-                </div>
-            </div>
+                </BodyTemplate>
+            </HxCard>
         }
 
         <div class="d-flex align-items-center justify-content-between mb-3">
             <h2 class="h3 mb-0">Recent discussions</h2>
             @if (_selectedCar is not null)
             {
-                <small class="text-secondary">Filtered by selected car</small>
+                <small class="text-body-secondary">Filtered by selected car</small>
             }
         </div>
         @if (_loadingPosts)
         {
-            <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+            <div class="text-center py-5"><HxSpinner Color="ThemeColor.Primary" /></div>
         }
         else if (_posts.Length == 0)
         {
             <div class="empty-state text-center py-5 rounded-3">
                 <p class="lead mb-1">No discussions yet.</p>
-                <span class="text-secondary">Search for a car to start one.</span>
+                <span class="text-body-secondary">Search for a car to start one.</span>
             </div>
         }
         else
@@ -129,20 +153,20 @@
             <div class="vstack gap-3">
                 @foreach (var post in _posts)
                 {
-                    <article class="card border-0 shadow-sm overflow-hidden">
-                        @if (!string.IsNullOrWhiteSpace(post.PhotoUrl))
-                        {
-                            <img src="@post.PhotoUrl" class="post-photo" alt="@post.Year @post.Make @post.Model" />
-                        }
-                        <div class="card-body">
-                            <div class="small text-primary fw-semibold">@post.Year @post.Make @post.Model</div>
-                            <h3 class="h5 mt-1"><a class="post-title" href="/posts/@post.Id">@post.Title</a></h3>
-                            <p class="text-secondary post-excerpt">@post.Body</p>
-                            <div class="d-flex justify-content-between small text-secondary">
-                                <span>By @post.Author</span>
-                                <span>@post.CommentCount comment@(post.CommentCount == 1 ? "" : "s")</span>
-                            </div>
-                        </div>
+                    <article>
+                        <HxCard CssClass="border-0 shadow-sm overflow-hidden"
+                                ImageSrc="@(string.IsNullOrWhiteSpace(post.PhotoUrl) ? null : post.PhotoUrl)"
+                                ImageCssClass="post-photo" ImageAlt="@($"{post.Year} {post.Make} {post.Model}")">
+                            <BodyTemplate>
+                                <div class="small text-primary-emphasis fw-semibold">@post.Year @post.Make @post.Model</div>
+                                <HxCardTitle HtmlElement="h3" CssClass="h5 mt-1"><a class="post-title" href="/posts/@post.Id">@post.Title</a></HxCardTitle>
+                                <HxCardText CssClass="text-body-secondary post-excerpt">@post.Body</HxCardText>
+                                <div class="d-flex justify-content-between small text-body-secondary">
+                                    <span>By @post.Author</span>
+                                    <span>@post.CommentCount comment@(post.CommentCount == 1 ? "" : "s")</span>
+                                </div>
+                            </BodyTemplate>
+                        </HxCard>
                     </article>
                 }
             </div>
@@ -151,10 +175,16 @@
 </div>
 
 @code {
-    private string _make = "";
-    private string _model = "";
+    private VehicleMakeResponse? _selectedMake;
+    private CarSearchResponse? _selectedModel;
     private int _year = DateTime.UtcNow.Year;
     private string? _error;
+    private string? _suggestionsError;
+    private VehicleMakeResponse[] _makes = [];
+    private CarSearchResponse[] _modelSuggestions = [];
+    private CancellationTokenSource? _modelsRequest;
+    private bool _loadingModels;
+    private bool _disposed;
     private bool _searching;
     private bool _posting;
     private bool _loadingPosts = true;
@@ -163,15 +193,103 @@
     private CarSearchResponse? _selectedCar;
     private CreatePostEditor _post = new();
 
-    protected override async Task OnInitializedAsync() => await LoadPostsAsync();
+    private bool HasSelectedMake =>
+        _selectedMake is not null && _year is >= 1900 and <= 2100;
+
+    protected override async Task OnInitializedAsync() =>
+        await Task.WhenAll(LoadPostsAsync(), LoadMakesAsync());
+
+    private async Task LoadMakesAsync()
+    {
+        try
+        {
+            _makes = await Api.GetMakesAsync();
+        }
+        catch (Exception ex)
+        {
+            _suggestionsError = $"Unable to load manufacturer suggestions: {ex.Message}";
+        }
+    }
+
+    private Task<AutosuggestDataProviderResult<VehicleMakeResponse>> SuggestMakesAsync(
+        AutosuggestDataProviderRequest request) =>
+        Task.FromResult(new AutosuggestDataProviderResult<VehicleMakeResponse>
+        {
+            Data = _makes.Where(make =>
+                make.Name.Contains(request.UserInput.Trim(), StringComparison.OrdinalIgnoreCase)).Take(20)
+        });
+
+    private Task<AutosuggestDataProviderResult<CarSearchResponse>> SuggestModelsAsync(
+        AutosuggestDataProviderRequest request) =>
+        Task.FromResult(new AutosuggestDataProviderResult<CarSearchResponse>
+        {
+            Data = _modelSuggestions.Where(car =>
+                car.Model.Contains(request.UserInput.Trim(), StringComparison.OrdinalIgnoreCase)).Take(20)
+        });
+
+    private async Task RefreshModelsAsync()
+    {
+        _modelsRequest?.Cancel();
+        _selectedModel = null;
+        _modelSuggestions = [];
+        _loadingModels = false;
+        if (_makes.Length == 0)
+        {
+            return;
+        }
+
+        _suggestionsError = null;
+        if (!HasSelectedMake || _selectedMake is null)
+        {
+            return;
+        }
+
+        using var request = new CancellationTokenSource();
+        _modelsRequest = request;
+        _loadingModels = true;
+        try
+        {
+            var cars = await Api.SearchCarsAsync(_selectedMake.Name, _year,
+                cancellationToken: request.Token);
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _modelSuggestions = cars.DistinctBy(car => car.Model, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _suggestionsError = $"Unable to load model suggestions: {ex.Message}";
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_modelsRequest, request))
+            {
+                _modelsRequest = null;
+                _loadingModels = false;
+            }
+        }
+    }
 
     private async Task SearchAsync()
     {
+        if (_selectedMake is null)
+        {
+            _error = "Select a manufacturer from the suggestions first.";
+            return;
+        }
+
         _error = null;
         _searching = true;
         try
         {
-            _cars = await Api.SearchCarsAsync(_make, _year, _model);
+            _cars = await Api.SearchCarsAsync(_selectedMake.Name, _year, _selectedModel?.Model);
             if (_cars.Length == 0)
             {
                 _error = "No matching cars were found.";
@@ -256,5 +374,11 @@
         public string Title { get; set; } = "";
         public string Body { get; set; } = "";
         public string? Vin { get; set; }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _modelsRequest?.Cancel();
     }
 }

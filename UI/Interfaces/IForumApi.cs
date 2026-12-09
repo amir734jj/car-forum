@@ -20,6 +20,11 @@ public interface IForumApi
     [Post("/api/auth/logout")]
     Task<IApiResponse> LogoutAsync(CancellationToken cancellationToken = default);
 
+    [Get("/api/makes")]
+    Task<VehicleMakeResponse[]> GetMakesAsync(
+        [AliasAs("search")] string? search = null,
+        CancellationToken cancellationToken = default);
+
     [Get("/api/cars")]
     Task<CarSearchResponse[]> SearchCarsAsync(
         [AliasAs("make")] string make,

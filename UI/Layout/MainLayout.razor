@@ -4,28 +4,32 @@
 @inject NavigationManager Navigation
 
 <div class="app-shell">
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-        <div class="container">
-            <a class="navbar-brand fw-bold" href="/">Car Forum</a>
-            <div class="navbar-nav flex-row gap-3 align-items-center">
-                <a class="nav-link" href="/">Browse</a>
+    <HxNavbar Color="ThemeColor.Dark" ColorMode="ColorMode.Dark" ContainerCssClass="container">
+        <HxNavbarBrand CssClass="fw-bold" Href="/">Car Forum</HxNavbarBrand>
+        <HxNavbarToggler AriaLabel="Toggle navigation" />
+        <HxNavbarCollapse>
+            <div class="d-flex flex-wrap gap-3 align-items-center ms-lg-auto py-2 py-lg-0">
+                <HxNav CssClass="flex-row gap-3 align-items-center">
+                    <HxNavLink Href="/" Match="NavLinkMatch.All">Browse</HxNavLink>
+                    @if (State.CurrentUser?.IsAdmin == true)
+                    {
+                        <HxNavLink Href="/admin">Admin</HxNavLink>
+                    }
+                    @if (State.CurrentUser is null)
+                    {
+                        <HxNavLink Href="/account">Sign in</HxNavLink>
+                    }
+                </HxNav>
+                <ColorModePicker />
                 @if (State.CurrentUser is not null)
                 {
-                    @if (State.CurrentUser.IsAdmin)
-                    {
-                        <a class="nav-link" href="/admin">Admin</a>
-                    }
-                    <span class="text-light small">@State.CurrentUser.DisplayName</span>
+                    <HxNavbarText CssClass="text-light small">@State.CurrentUser.DisplayName</HxNavbarText>
                     <HxButton Text="Sign out" Color="ThemeColor.Light" Size="ButtonSize.Small"
                               Outline="true" OnClick="SignOutAsync" />
                 }
-                else
-                {
-                    <a class="nav-link" href="/account">Sign in</a>
-                }
             </div>
-        </div>
-    </nav>
+        </HxNavbarCollapse>
+    </HxNavbar>
     @if (!string.IsNullOrWhiteSpace(_sessionError))
     {
         <div class="container mt-3">

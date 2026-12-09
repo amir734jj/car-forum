@@ -6,7 +6,7 @@
 
 @if (_loading)
 {
-    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+    <div class="text-center py-5"><HxSpinner Color="ThemeColor.Primary" /></div>
 }
 else if (!string.IsNullOrWhiteSpace(_error))
 {
@@ -21,20 +21,19 @@ else if (_details is null)
 }
 else
 {
-    <article class="card border-0 shadow-sm mb-4 overflow-hidden">
-        @if (!string.IsNullOrWhiteSpace(_details.Post.PhotoUrl))
-        {
-            <img class="post-hero-photo" src="@_details.Post.PhotoUrl"
-                 alt="@_details.Post.Year @_details.Post.Make @_details.Post.Model" />
-        }
-        <div class="card-body p-4">
-            <span class="badge text-bg-primary">@_details.Post.Year @_details.Post.Make @_details.Post.Model</span>
-            <h1 class="mt-3">@_details.Post.Title</h1>
-            <div class="text-secondary small mb-3">
-                Posted by @_details.Post.Author on @_details.Post.CreatedAt.LocalDateTime
-            </div>
-            <div class="post-body">@_details.Post.Body</div>
-        </div>
+    <article>
+        <HxCard CssClass="border-0 shadow-sm mb-4 overflow-hidden" BodyCssClass="p-4"
+                ImageSrc="@(string.IsNullOrWhiteSpace(_details.Post.PhotoUrl) ? null : _details.Post.PhotoUrl)"
+                ImageCssClass="post-hero-photo" ImageAlt="@($"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}")">
+            <BodyTemplate>
+                <HxBadge Color="ThemeColor.Primary">@_details.Post.Year @_details.Post.Make @_details.Post.Model</HxBadge>
+                <HxCardTitle HtmlElement="h1" CssClass="mt-3">@_details.Post.Title</HxCardTitle>
+                <div class="text-body-secondary small mb-3">
+                    Posted by @_details.Post.Author on @_details.Post.CreatedAt.LocalDateTime
+                </div>
+                <HxCardText CssClass="post-body">@_details.Post.Body</HxCardText>
+            </BodyTemplate>
+        </HxCard>
     </article>
 
     <section>
@@ -42,32 +41,33 @@ else
         <div class="vstack gap-3 mb-4">
             @foreach (var comment in _details.Comments)
             {
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body">
-                        <p class="mb-2">@comment.Body</p>
-                        <span class="small text-secondary">
+                <HxCard CssClass="border-0 shadow-sm">
+                    <BodyTemplate>
+                        <HxCardText CssClass="mb-2">@comment.Body</HxCardText>
+                        <span class="small text-body-secondary">
                             @comment.Author · @comment.CreatedAt.LocalDateTime
                         </span>
-                    </div>
-                </div>
+                    </BodyTemplate>
+                </HxCard>
             }
         </div>
 
         @if (State.CurrentUser is null)
         {
-            <div class="card card-body"><a href="/account">Sign in to add a comment.</a></div>
+            <HxCard>
+                <BodyTemplate><a href="/account">Sign in to add a comment.</a></BodyTemplate>
+            </HxCard>
         }
         else
         {
             <EditForm Model="_comment" OnValidSubmit="AddCommentAsync">
-                <div class="card border-primary">
-                    <div class="card-body">
-                        <label class="form-label">Add a comment</label>
-                        <InputTextArea class="form-control" rows="4" @bind-Value="_comment.Body" />
+                <HxCard CssClass="border-primary">
+                    <BodyTemplate>
+                        <HxInputTextArea Label="Add a comment" rows="4" @bind-Value="_comment.Body" />
                         <HxSubmit CssClass="mt-3"
                                   Color="ThemeColor.Primary" Text="Comment" Enabled="!_commenting" />
-                    </div>
-                </div>
+                    </BodyTemplate>
+                </HxCard>
             </EditForm>
         }
     </section>

@@ -1,6 +1,15 @@
 :root {
     --bs-body-font-family: "Geist", system-ui, sans-serif;
     --bs-font-monospace: "Geist Mono", monospace;
+    --forum-body-bg: #f5f7fa;
+    --forum-body-color: #18212f;
+    --forum-empty-border: #c5cfda;
+}
+
+:root[data-bs-theme="dark"] {
+    --forum-body-bg: var(--bs-body-bg);
+    --forum-body-color: var(--bs-body-color);
+    --forum-empty-border: var(--bs-border-color);
 }
 
 html, body {
@@ -8,8 +17,8 @@ html, body {
 }
 
 body {
-    background: #f5f7fa;
-    color: #18212f;
+    background: var(--forum-body-bg);
+    color: var(--forum-body-color);
 }
 
 .app-shell {
@@ -57,7 +66,7 @@ main {
 }
 
 .post-title:hover {
-    color: var(--bs-primary);
+    color: var(--bs-link-hover-color);
 }
 
 .post-excerpt {
@@ -72,12 +81,13 @@ main {
 }
 
 .empty-state {
-    background: #fff;
-    border: 1px dashed #c5cfda;
+    background: var(--bs-body-bg);
+    border: 1px dashed var(--forum-empty-border);
 }
 
 #blazor-error-ui {
-    background: #fff3cd;
+    background: var(--bs-warning-bg-subtle);
+    color: var(--bs-warning-text-emphasis);
     bottom: 0;
     box-shadow: 0 -1px 2px rgba(0, 0, 0, .15);
     display: none;

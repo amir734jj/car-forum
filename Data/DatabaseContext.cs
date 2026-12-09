@@ -53,7 +53,7 @@ public sealed class DatabaseContext
         if (_logger.IsEnabled(LogLevel.Information))
         {
             _logger.LogInformation("Executing SQL:{NewLine}{Sql}",
-                Environment.NewLine, query.ToString(formatted: true, inlineParameters: false));
+                Environment.NewLine, query.ToString(formatted: false, inlineParameters: false));
         }
 
         return execute(connection, _transaction);

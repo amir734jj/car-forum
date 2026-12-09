@@ -34,9 +34,14 @@ public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
         await tokens.ClearAsync();
     }
 
+    public Task<VehicleMakeResponse[]> GetMakesAsync(
+        CancellationToken cancellationToken = default) =>
+        api.GetMakesAsync(cancellationToken: cancellationToken);
+
     public Task<CarSearchResponse[]> SearchCarsAsync(
-        string make, int year, string? model = null) =>
-        api.SearchCarsAsync(make, year, model);
+        string make, int year, string? model = null,
+        CancellationToken cancellationToken = default) =>
+        api.SearchCarsAsync(make, year, model, cancellationToken);
 
     public Task<PostResponse[]> GetPostsAsync(
         string? make = null, string? model = null, int? year = null) =>

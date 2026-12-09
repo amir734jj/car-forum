@@ -1,4 +1,5 @@
 using Refit;
+using System.Text.Json.Serialization;
 
 namespace Logic.Interfaces;
 
@@ -14,4 +15,8 @@ public interface INhtsaApi
 
 public sealed record VpicResponse<T>(T[]? Results);
 public sealed record MakeResult(int MakeId, string? MakeName);
-public sealed record ModelResult(int MakeId, string? MakeName, int ModelId, string? ModelName);
+public sealed record ModelResult(
+    [property: JsonPropertyName("Make_ID")] int MakeId,
+    [property: JsonPropertyName("Make_Name")] string? MakeName,
+    [property: JsonPropertyName("Model_ID")] int ModelId,
+    [property: JsonPropertyName("Model_Name")] string? ModelName);

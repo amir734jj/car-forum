@@ -6,9 +6,9 @@
 
 <div class="row justify-content-center">
     <div class="col-md-7 col-lg-5">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <h1 class="h3">@( _registering ? "Create account" : "Sign in")</h1>
+        <HxCard CssClass="border-0 shadow-sm" BodyCssClass="p-4">
+            <BodyTemplate>
+                <HxCardTitle HtmlElement="h1" CssClass="h3">@(_registering ? "Create account" : "Sign in")</HxCardTitle>
                 @if (!string.IsNullOrWhiteSpace(_error))
                 {
                     <HxAlert Color="ThemeColor.Danger">@_error</HxAlert>
@@ -17,43 +17,31 @@
                     <DataAnnotationsValidator />
                     @if (_registering)
                     {
-                        <div class="mb-3">
-                            <label class="form-label">Display name</label>
-                            <InputText class="form-control" @bind-Value="_form.DisplayName" />
-                        </div>
+                        <HxInputText Label="Display name" CssClass="mb-3" @bind-Value="_form.DisplayName" />
                     }
-                    <div class="mb-3">
-                        <label class="form-label">Email</label>
-                        <InputText type="email" class="form-control" @bind-Value="_form.Email" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Password</label>
-                        <InputText type="password" class="form-control" @bind-Value="_form.Password" />
-                    </div>
+                    <HxInputText Label="Email" Type="InputType.Email" CssClass="mb-3" @bind-Value="_form.Email" />
+                    <HxInputText Label="Password" Type="InputType.Password" CssClass="mb-3" @bind-Value="_form.Password" />
                     @if (_registering)
                     {
-                        <div class="mb-3">
-                            <label class="form-label" for="confirm-password">Confirm password</label>
-                            <InputText id="confirm-password" type="password" class="form-control"
-                                       @bind-Value="_form.ConfirmPassword" />
-                        </div>
+                        <HxInputText Label="Confirm password" Type="InputType.Password" CssClass="mb-3"
+                                     @bind-Value="_form.ConfirmPassword" />
                     }
                     <ValidationSummary />
                     <HxSubmit Color="ThemeColor.Primary"
                               Text="@(_registering ? "Create account" : "Sign in")"
                               Enabled="!_submitting" CssClass="w-100" />
                 </EditForm>
-                <button class="btn btn-link mt-3 w-100" @onclick="ToggleMode">
+                <HxButton Color="ThemeColor.None" CssClass="btn-link mt-3 w-100" OnClick="ToggleMode">
                     @(_registering ? "Already have an account? Sign in" : "First time here? Create an account")
-                </button>
+                </HxButton>
                 @if (_registering)
                 {
-                    <p class="text-secondary small mb-0">
+                    <HxCardText CssClass="text-body-secondary small mb-0">
                         The first account created becomes the forum administrator.
-                    </p>
+                    </HxCardText>
                 }
-            </div>
-        </div>
+            </BodyTemplate>
+        </HxCard>
     </div>
 </div>
 

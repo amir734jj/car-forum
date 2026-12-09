@@ -21,6 +21,7 @@ public static class ForumEndpoints
             CancellationToken cancellationToken) =>
             TypedResults.Ok(await forum.GetPostsAsync(
                 make, model, year, cancellationToken)))
+            .AllowAnonymous()
             .WithSummary("List forum posts");
 
         group.MapGet("/{id:guid}", async Task<Results<
@@ -31,7 +32,7 @@ public static class ForumEndpoints
         {
             var post = await forum.GetPostAsync(id, cancellationToken);
             return post is null ? TypedResults.NotFound() : TypedResults.Ok(post);
-        }).WithSummary("Get a post and comments");
+        }).AllowAnonymous().WithSummary("Get a post and comments");
 
         group.MapPost("", async Task<Results<
                 Created<PostResponse>, UnauthorizedHttpResult>> (

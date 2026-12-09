@@ -26,7 +26,7 @@ public static class CatalogEndpoints
                 .Select(make => new VehicleMakeResponse(make.Id, make.Name))
                 .ToArray();
             return TypedResults.Ok(makes);
-        }).WithTags("Catalog").WithSummary("Search vehicle makes");
+        }).AllowAnonymous().WithTags("Catalog").WithSummary("Search vehicle makes");
 
         app.MapGet("/api/cars", async Task<Results<
                 Ok<CarSearchResponse[]>, BadRequest<string>, NotFound<string>>> (
@@ -68,6 +68,6 @@ public static class CatalogEndpoints
                     car.MakeId, car.Make, car.ModelId, car.Model, car.Year))
                 .ToArray();
             return TypedResults.Ok(cars);
-        }).WithTags("Catalog").WithSummary("Search cars by make, model, and year");
+        }).AllowAnonymous().WithTags("Catalog").WithSummary("Search cars by make, model, and year");
     }
 }
