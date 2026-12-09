@@ -164,8 +164,17 @@ else
     private CreatePostEditor _post = new();
     private ImageUpload? _postImages;
 
-    protected override Task OnParametersSetAsync() =>
-        LoadPostsAsync(Make, Model, Year);
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(Make) &&
+            !string.IsNullOrWhiteSpace(Model) &&
+            Year is not null)
+        {
+            _selectedCar = new CarSearchResponse(0, Make, 0, Model, Year.Value);
+        }
+
+        await LoadPostsAsync(Make, Model, Year);
+    }
 
     private async Task<AutosuggestDataProviderResult<CarSearchResponse>> SuggestCarsAsync(
         AutosuggestDataProviderRequest request)

@@ -160,13 +160,16 @@ else
                 <div class="vstack gap-3">
                     @foreach (var car in _profile.Garage)
                     {
-                        <HxCard ImageSrc="@Api.ResolveApiUrl(car.PhotoUrl)"
-                                ImageWidth="640" ImageHeight="220"
-                                ImageCssClass="post-photo"
-                                ImageAlt="@CarLabel(car.Make, car.Model, car.Year)">
+                        <HxCard>
                             <BodyTemplate>
-                                <div class="garage-card-body">
+                                <HxNavLink Href="@GetVehicleDiscussionsUrl(car)"
+                                           CssClass="garage-car-link">
+                                    <img class="post-photo"
+                                         src="@Api.ResolveApiUrl(car.PhotoUrl)"
+                                         alt="@CarLabel(car.Make, car.Model, car.Year)" />
                                     <strong>@car.Year @car.Make @car.Model</strong>
+                                </HxNavLink>
+                                <div class="garage-card-body">
                                     @if (IsOwner)
                                     {
                                         <div class="garage-card-controls">
@@ -409,4 +412,8 @@ else
         [StringLength(500)]
         public string Bio { get; set; } = "";
     }
+
+    private static string GetVehicleDiscussionsUrl(GarageCarResponse car) =>
+        $"/?make={Uri.EscapeDataString(car.Make)}" +
+        $"&model={Uri.EscapeDataString(car.Model)}&year={car.Year}";
 }
