@@ -122,6 +122,10 @@ h3 {
     letter-spacing: -.025em;
 }
 
+h1[tabindex="-1"]:focus {
+    outline: none;
+}
+
 .form-control,
 .form-select {
     min-height: 42px;
