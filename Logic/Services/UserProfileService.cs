@@ -102,6 +102,14 @@ internal sealed class UserProfileService(
         var cars = await database.Query(query, cancellationToken)
             .ExecuteAsync((connection, sql, parameters, transaction) =>
                 connection.QueryAsync<GarageCarRow>(sql, parameters, transaction));
+        var postsQuery = database.Build(builder => builder.CreateSelect<PostRow>()
+            .Select(post => post.Make, post => post.Model, post => post.Year));
+        var posts = await database.Query(postsQuery, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) =>
+                connection.QueryAsync<PostRow>(sql, parameters, transaction));
+        var discussionCounts = posts
+            .GroupBy(post => (post.Make, post.Model, post.Year))
+            .ToDictionary(group => group.Key, group => group.Count());
 
         return cars
             .GroupBy(car => (car.Make, car.Model, car.Year))
@@ -113,7 +121,8 @@ internal sealed class UserProfileService(
                     .FirstOrDefault(url => !string.IsNullOrWhiteSpace(url))
                     ?? $"/api/car-photos?make={Uri.EscapeDataString(group.Key.Make)}" +
                        $"&model={Uri.EscapeDataString(group.Key.Model)}&year={group.Key.Year}",
-                group.Select(car => car.UserId).Distinct().Count()))
+                group.Select(car => car.UserId).Distinct().Count(),
+                discussionCounts.GetValueOrDefault(group.Key)))
             .OrderByDescending(car => car.OwnerCount)
             .ThenBy(car => car.Make)
             .ThenBy(car => car.Model)

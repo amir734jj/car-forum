@@ -39,9 +39,14 @@ else
                             <HxNavLink Href="@GetVehicleDiscussionsUrl(car)"
                                        CssClass="h5 p-0">@car.Year @car.Make @car.Model</HxNavLink>
                         </div>
-                        <HxBadge Color="ThemeColor.Primary">
-                            @car.OwnerCount owner@(car.OwnerCount == 1 ? "" : "s")
-                        </HxBadge>
+                        <div class="top-car-counts">
+                            <HxBadge Color="ThemeColor.Primary">
+                                @car.OwnerCount owner@(car.OwnerCount == 1 ? "" : "s")
+                            </HxBadge>
+                            <HxBadge Color="ThemeColor.Secondary">
+                                @car.DiscussionCount discussion@(car.DiscussionCount == 1 ? "" : "s")
+                            </HxBadge>
+                        </div>
                     </div>
                 </BodyTemplate>
             </HxCard>

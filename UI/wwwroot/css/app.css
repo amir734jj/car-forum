@@ -37,6 +37,13 @@
     object-fit: cover;
 }
 
+.top-car-counts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .375rem;
+}
+
 html, body {
     min-height: 100%;
 }
