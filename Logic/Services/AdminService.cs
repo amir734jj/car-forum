@@ -13,6 +13,7 @@ namespace Logic.Services;
 
 public sealed class AdminService(
     DatabaseContext database,
+    IImageService images,
     SqlQueryPipeline pipeline) : IAdminService, IApplicationScoped
 {
     public async Task<IReadOnlyList<AdminUserResponse>> GetUsersAsync(
@@ -96,6 +97,39 @@ public sealed class AdminService(
                 return true;
             },
             cancellationToken);
+    }
+
+    public async Task<bool> DeletePostAsync(
+        Guid postId, CancellationToken cancellationToken)
+    {
+        return await database.ExecuteInTransactionAsync(
+            async context =>
+            {
+                await images.ScheduleDeletionAsync(context, postId, null, cancellationToken);
+                var deleteComments = pipeline.Build(builder =>
+                    builder.CreateDelete<CommentRow>()
+                        .Where(row => row.PostId, WhereOperator.Equal, postId));
+                await context.ExecuteAsync(deleteComments, cancellationToken);
+
+                var deletePost = pipeline.Build(builder =>
+                    builder.CreateDelete<PostRow>()
+                        .Where(row => row.Id, WhereOperator.Equal, postId));
+                return await context.ExecuteAsync(deletePost, cancellationToken) > 0;
+            },
+            cancellationToken);
+    }
+
+    public async Task<bool> DeleteCommentAsync(
+        Guid commentId, CancellationToken cancellationToken)
+    {
+        var query = pipeline.Build(builder =>
+            builder.CreateDelete<CommentRow>()
+                .Where(row => row.Id, WhereOperator.Equal, commentId));
+        return await database.ExecuteInTransactionAsync(async context =>
+        {
+            await images.ScheduleDeletionAsync(context, null, commentId, cancellationToken);
+            return await context.ExecuteAsync(query, cancellationToken) > 0;
+        }, cancellationToken);
     }
 
     internal sealed class AdminUserRow

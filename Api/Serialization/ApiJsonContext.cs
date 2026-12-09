@@ -22,5 +22,6 @@ namespace Api.Serialization;
 [JsonSerializable(typeof(CreatePostRequest))]
 [JsonSerializable(typeof(CreateCommentRequest))]
 [JsonSerializable(typeof(UpdateUserRoleRequest))]
+[JsonSerializable(typeof(ImageResponse))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;
 

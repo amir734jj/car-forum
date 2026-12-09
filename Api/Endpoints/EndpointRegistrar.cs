@@ -35,6 +35,13 @@ public sealed class AdminEndpointRegistrar : IEndpointRegistrar
         AdminEndpoints.MapAdminEndpoints(endpoints);
 }
 
+[Endpoint]
+public sealed class ImageEndpointRegistrar : IEndpointRegistrar
+{
+    public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>
+        ImageEndpoints.MapImageEndpoints(endpoints);
+}
+
 public static partial class EndpointExtensions
 {
     [ScanForTypes(

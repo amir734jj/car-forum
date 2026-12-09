@@ -1,0 +1,191 @@
+@using System.Net
+@using System.Text.Json
+@using UI.Serialization
+@using Microsoft.Extensions.Configuration
+@inject AccessTokenStore Tokens
+@inject IConfiguration Configuration
+@inject NavigationManager Navigation
+
+<div class="mb-3">
+    <HxInputFile @ref="_input" Label="Images (optional)" Multiple="true"
+                 Accept="@ImageUploadLimits.AcceptedTypes" MaxFileSize="@ImageUploadLimits.MaxFileBytes"
+                 MaxParallelUploads="1" UploadUrl="@UploadUrl" OnChange="FilesChanged"
+                 Enabled="@(!Disabled && !_uploading)"
+                 Hint="Up to 5 JPEG, PNG, GIF or WebP images, 5 MB each. Uploaded when you submit." />
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <HxAlert CssClass="mt-2" Color="ThemeColor.Danger">@_error</HxAlert>
+    }
+    @if (_selectedCount > 0 || !string.IsNullOrWhiteSpace(_error))
+    {
+        <HxButton Text="Clear selection" CssClass="mt-2" Outline="true" Size="ButtonSize.Small"
+                  Color="ThemeColor.Secondary" OnClick="ClearSelectionAsync"
+                  Enabled="@(!Disabled && !_uploading)" />
+    }
+    @if (_uploading)
+    {
+        <HxSpinner Color="ThemeColor.Primary" />
+    }
+    <ImageGallery Images="_images" OnRemove="RemoveImage" Disabled="@(Disabled || _uploading)" />
+</div>
+
+@code {
+    [Parameter] public bool Disabled { get; set; }
+
+    private HxInputFile? _input;
+    private readonly List<ImageResponse> _images = [];
+    private IReadOnlyList<IBrowserFile> _selectedFiles = [];
+    private int _selectedCount;
+    private bool _oversizedSelection;
+    private bool _uploading;
+    private string? _error;
+
+    private string UploadUrl =>
+        new Uri(new Uri(Configuration["ApiBaseUrl"] ?? Navigation.BaseUri), "/api/images").AbsoluteUri;
+
+    private void FilesChanged(InputFileChangeEventArgs args)
+    {
+        _selectedCount = args.FileCount;
+        _selectedFiles = _selectedCount <= ImageUploadLimits.MaxImages
+            ? args.GetMultipleFiles(ImageUploadLimits.MaxImages)
+            : [];
+        _oversizedSelection = _selectedFiles.Any(file => file.Size > ImageUploadLimits.MaxFileBytes);
+        _error = SelectionError();
+    }
+
+    public async Task<Guid[]> UploadAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(_error))
+        {
+            throw new InvalidOperationException(_error);
+        }
+        if (_selectedCount == 0)
+        {
+            return _images.Select(image => image.Id).ToArray();
+        }
+
+        var input = _input ?? throw new InvalidOperationException("The image uploader is not ready.");
+        var selectedFiles = _selectedFiles;
+        var token = await Tokens.GetAsync();
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new InvalidOperationException("Sign in again before uploading images.");
+        }
+
+        _uploading = true;
+        StateHasChanged();
+        try
+        {
+            var result = await input.UploadAsync(accessToken: token,
+                antiforgeryToken: null, antiforgeryHeaderName: "RequestVerificationToken");
+            var errors = new List<string>();
+            foreach (var file in result.FilesUploaded)
+            {
+                if (file.ResponseStatus is not (HttpStatusCode.Created or HttpStatusCode.OK))
+                {
+                    errors.Add(ReadError(file.ResponseText, file.ResponseStatus));
+                    continue;
+                }
+
+                try
+                {
+                    var image = JsonSerializer.Deserialize(file.ResponseText, ClientJsonContext.Default.ImageResponse);
+                    if (image is null || image.Id == Guid.Empty || string.IsNullOrWhiteSpace(image.Url))
+                    {
+                        errors.Add("The server returned an invalid image response.");
+                    }
+                    else
+                    {
+                        if (file.FileIndex < 0 || file.FileIndex >= selectedFiles.Count)
+                        {
+                            errors.Add("The uploaded image could not be matched to the selected file.");
+                            continue;
+                        }
+                        var thumbnail = await selectedFiles[file.FileIndex]
+                            .RequestImageFileAsync("image/jpeg", 320, 320);
+                        await using var preview = thumbnail.OpenReadStream(ImageUploadLimits.MaxFileBytes);
+                        using var buffer = new MemoryStream();
+                        await preview.CopyToAsync(buffer);
+                        _images.Add(image with
+                        {
+                            Url = $"data:{thumbnail.ContentType};base64,{Convert.ToBase64String(buffer.ToArray())}"
+                        });
+                    }
+                }
+                catch (JsonException)
+                {
+                    errors.Add("The server returned an invalid image response.");
+                }
+                catch (Exception exception) when (exception is IOException or InvalidOperationException or JSException)
+                {
+                    errors.Add($"Unable to preview the uploaded image: {exception.Message}");
+                }
+            }
+
+            if (result.FilesUploaded.Count != _selectedCount)
+            {
+                errors.Add("Not all selected images were uploaded. Please select the missing images again.");
+            }
+            await input.ResetAsync();
+            _selectedCount = 0;
+            _selectedFiles = [];
+            _oversizedSelection = false;
+            if (errors.Count > 0)
+            {
+                _error = string.Join(" ", errors.Distinct());
+                throw new InvalidOperationException(_error);
+            }
+            return _images.Select(image => image.Id).ToArray();
+        }
+        finally
+        {
+            _uploading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ClearSelectionAsync()
+    {
+        var input = _input ?? throw new InvalidOperationException("The image uploader is not ready.");
+        await input.ResetAsync();
+        _selectedCount = 0;
+        _selectedFiles = [];
+        _oversizedSelection = false;
+        _error = null;
+    }
+
+    private void RemoveImage(Guid id)
+    {
+        _images.RemoveAll(image => image.Id == id);
+        _error = SelectionError();
+    }
+
+    private string? SelectionError() =>
+        _selectedCount + _images.Count > ImageUploadLimits.MaxImages
+            ? "Attach at most five images in total."
+            : _oversizedSelection ? "Each image must be no larger than 5 MB." : null;
+
+    private static string ReadError(string responseText, HttpStatusCode status)
+    {
+        var message = $"Image upload failed (HTTP {(int)status}). Please try again.";
+        try
+        {
+            using var document = JsonDocument.Parse(responseText);
+            if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("detail", out var detail) &&
+                detail.ValueKind == JsonValueKind.String)
+            {
+                var detailMessage = detail.GetString();
+                if (!string.IsNullOrWhiteSpace(detailMessage))
+                {
+                    return detailMessage;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return message;
+        }
+        return message;
+    }
+}

@@ -5,6 +5,7 @@ using Logic.DependencyInjection;
 using Logic.Services;
 using Api.Endpoints;
 using Api.Serialization;
+using Api.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Refit;
@@ -43,6 +44,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddMemoryCache();
 builder.Services.AddSqlQueryPipeline();
 builder.Services.AddApplicationServices();
+builder.Services.AddHostedService<ImageCleanupService>();
 builder.Services.AddScoped<IDatabaseInitializer, DatabaseInitializer>();
 
 builder.Services
@@ -141,13 +143,25 @@ app.Use(async (context, next) =>
 app.UseDefaultFiles();
 var contentTypes = new FileExtensionContentTypeProvider();
 contentTypes.Mappings[".dat"] = "application/octet-stream";
-app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = contentTypes });
+var staticFileOptions = new StaticFileOptions
+{
+    ContentTypeProvider = contentTypes,
+    OnPrepareResponse = context =>
+    {
+        if (context.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    }
+};
+app.UseStaticFiles(staticFileOptions);
 
 app.MapApplicationEndpoints();
 app.MapHealthChecks("/health").AllowAnonymous();
 app.UseSpa(spa =>
 {
     spa.Options.SourcePath = "wwwroot";
+    spa.Options.DefaultPageStaticFileOptions = staticFileOptions;
 });
 
 app.Run();

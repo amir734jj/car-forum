@@ -63,11 +63,12 @@ public static class CatalogEndpoints
             var cars = (await catalog.GetCarsAsync(
                     matchingMakes, year.Value, cancellationToken))
                 .Where(car => string.IsNullOrEmpty(term) ||
-                    car.Model.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    string.Equals(car.Model, term, StringComparison.OrdinalIgnoreCase))
                 .Select(car => new CarSearchResponse(
                     car.MakeId, car.Make, car.ModelId, car.Model, car.Year))
                 .ToArray();
             return TypedResults.Ok(cars);
-        }).AllowAnonymous().WithTags("Catalog").WithSummary("Search cars by make, model, and year");
+        }).AllowAnonymous().WithTags("Catalog").WithSummary("Search cars by make, model, and year")
+            .WithDescription("The optional model filter matches a complete model name, ignoring case and surrounding whitespace. Omit it to list all models for the make and year.");
     }
 }

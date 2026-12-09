@@ -8,4 +8,6 @@ public interface IAdminService
         CancellationToken cancellationToken);
     Task<bool> UpdateRoleAsync(
         Guid userId, bool isAdmin, CancellationToken cancellationToken);
+    Task<bool> DeletePostAsync(Guid postId, CancellationToken cancellationToken);
+    Task<bool> DeleteCommentAsync(Guid commentId, CancellationToken cancellationToken);
 }

@@ -87,7 +87,7 @@
                                 <div class="small text-body-secondary">Catalog model @car.ModelId</div>
                             </div>
                             <HxButton Text="View discussions" Size="ButtonSize.Small" Color="ThemeColor.Dark"
-                                      OnClick="() => SelectCar(car)" />
+                                      OnClick="() => SelectCar(car)" Enabled="!_posting" />
                         </BodyTemplate>
                     </HxCard>
                 }
@@ -106,7 +106,7 @@
                             <HxCardTitle HtmlElement="h2" CssClass="h4 mt-2">@_selectedCar.Year @_selectedCar.Make @_selectedCar.Model</HxCardTitle>
                         </div>
                         <HxButton Text="Cancel" Size="ButtonSize.Small" Outline="true"
-                                  Color="ThemeColor.Secondary" OnClick="ClearSelection" />
+                                  Color="ThemeColor.Secondary" OnClick="ClearSelection" Enabled="!_posting" />
                     </div>
                     @if (State.CurrentUser is null)
                     {
@@ -118,9 +118,7 @@
                             <DataAnnotationsValidator />
                             <HxInputText Label="Title" CssClass="mb-3" @bind-Value="_post.Title" />
                             <HxInputTextArea Label="Post" CssClass="mb-3" rows="5" @bind-Value="_post.Body" />
-                            <HxInputText Label="VIN (optional)" CssClass="mb-3" InputCssClass="text-uppercase"
-                                         MaxLength="17" @bind-Value="_post.Vin"
-                                         Hint="A VIN lets us fetch the first retail photo from Auto.dev." />
+                            <ImageUpload @key="_post" @ref="_postImages" Disabled="_posting" />
                             <ValidationSummary />
                             <HxSubmit Text="Publish post" Color="ThemeColor.Primary"
                                       Enabled="!_posting" />
@@ -135,6 +133,10 @@
             @if (_selectedCar is not null)
             {
                 <small class="text-body-secondary">Filtered by selected car</small>
+            }
+            else if (!string.IsNullOrWhiteSpace(Make) || !string.IsNullOrWhiteSpace(Model) || Year.HasValue)
+            {
+                <small class="text-body-secondary">@Year @Make @Model</small>
             }
         </div>
         @if (_loadingPosts)
@@ -161,6 +163,7 @@
                                 <div class="small text-primary-emphasis fw-semibold">@post.Year @post.Make @post.Model</div>
                                 <HxCardTitle HtmlElement="h3" CssClass="h5 mt-1"><a class="post-title" href="/posts/@post.Id">@post.Title</a></HxCardTitle>
                                 <HxCardText CssClass="text-body-secondary post-excerpt">@post.Body</HxCardText>
+                                <ImageGallery Images="@post.Images" />
                                 <div class="d-flex justify-content-between small text-body-secondary">
                                     <span>By @post.Author</span>
                                     <span>@post.CommentCount comment@(post.CommentCount == 1 ? "" : "s")</span>
@@ -175,6 +178,11 @@
 </div>
 
 @code {
+    [SupplyParameterFromQuery] public string? Make { get; set; }
+    [SupplyParameterFromQuery] public string? Model { get; set; }
+    [SupplyParameterFromQuery] public int? Year { get; set; }
+
+    private (string? Make, string? Model, int? Year)? _loadedFilters;
     private VehicleMakeResponse? _selectedMake;
     private CarSearchResponse? _selectedModel;
     private int _year = DateTime.UtcNow.Year;
@@ -188,16 +196,38 @@
     private bool _searching;
     private bool _posting;
     private bool _loadingPosts = true;
+    private int _postsRequestVersion;
     private CarSearchResponse[] _cars = [];
     private PostResponse[] _posts = [];
     private CarSearchResponse? _selectedCar;
     private CreatePostEditor _post = new();
+    private ImageUpload? _postImages;
 
     private bool HasSelectedMake =>
         _selectedMake is not null && _year is >= 1900 and <= 2100;
 
-    protected override async Task OnInitializedAsync() =>
-        await Task.WhenAll(LoadPostsAsync(), LoadMakesAsync());
+    protected override async Task OnParametersSetAsync()
+    {
+        var filters = (Make, Model, Year);
+        if (_loadedFilters == filters)
+        {
+            return;
+        }
+
+        var initialize = _loadedFilters is null;
+        _loadedFilters = filters;
+        _selectedCar = null;
+        _error = null;
+        var loadPosts = LoadPostsAsync(Make, Model, Year);
+        if (initialize)
+        {
+            await Task.WhenAll(loadPosts, LoadMakesAsync());
+        }
+        else
+        {
+            await loadPosts;
+        }
+    }
 
     private async Task LoadMakesAsync()
     {
@@ -315,7 +345,7 @@
     private async Task ClearSelection()
     {
         _selectedCar = null;
-        await LoadPostsAsync();
+        await LoadPostsAsync(Make, Model, Year);
     }
 
     private async Task CreatePostAsync()
@@ -325,18 +355,21 @@
             return;
         }
 
+        var car = _selectedCar;
         _posting = true;
         _error = null;
         try
         {
+            var uploader = _postImages ?? throw new InvalidOperationException("The image uploader is not ready.");
+            var imageIds = await uploader.UploadAsync();
             var request = new CreatePostRequest
             {
-                Make = _selectedCar.Make,
-                Model = _selectedCar.Model,
-                Year = _selectedCar.Year,
+                Make = car.Make,
+                Model = car.Model,
+                Year = car.Year,
                 Title = _post.Title,
                 Body = _post.Body,
-                Vin = string.IsNullOrWhiteSpace(_post.Vin) ? null : _post.Vin
+                ImageIds = imageIds
             };
             var post = await Api.CreatePostAsync(request);
             _posts = _posts.Prepend(post).ToArray();
@@ -354,18 +387,29 @@
 
     private async Task LoadPostsAsync(string? make = null, string? model = null, int? year = null)
     {
+        var requestVersion = ++_postsRequestVersion;
         _loadingPosts = true;
         try
         {
-            _posts = await Api.GetPostsAsync(make, model, year);
+            var posts = await Api.GetPostsAsync(make, model, year);
+            if (requestVersion == _postsRequestVersion)
+            {
+                _posts = posts;
+            }
         }
         catch (Exception ex)
         {
-            _error = ex.Message;
+            if (requestVersion == _postsRequestVersion)
+            {
+                _error = ex.Message;
+            }
         }
         finally
         {
-            _loadingPosts = false;
+            if (requestVersion == _postsRequestVersion)
+            {
+                _loadingPosts = false;
+            }
         }
     }
 
@@ -373,7 +417,6 @@
     {
         public string Title { get; set; } = "";
         public string Body { get; set; } = "";
-        public string? Vin { get; set; }
     }
 
     public void Dispose()

@@ -35,7 +35,7 @@ public static class ForumEndpoints
         }).AllowAnonymous().WithSummary("Get a post and comments");
 
         group.MapPost("", async Task<Results<
-                Created<PostResponse>, UnauthorizedHttpResult>> (
+                Created<PostResponse>, UnauthorizedHttpResult, ValidationProblem>> (
             CreatePostRequest request,
             HttpContext context,
             UserManager<ApplicationUser> users,
@@ -48,13 +48,23 @@ public static class ForumEndpoints
                 return TypedResults.Unauthorized();
             }
 
-            var post = await forum.CreatePostAsync(user.Id, request, cancellationToken);
-            return TypedResults.Created($"/api/posts/{post.Id}", post);
+            try
+            {
+                var post = await forum.CreatePostAsync(user.Id, request, cancellationToken);
+                return TypedResults.Created($"/api/posts/{post.Id}", post);
+            }
+            catch (ImageValidationException exception)
+            {
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["imageIds"] = [exception.Message]
+                });
+            }
         }).RequireAuthorization()
           .WithSummary("Create a vehicle discussion");
 
         group.MapPost("/{id:guid}/comments", async Task<Results<
-                Created<CommentResponse>, NotFound, UnauthorizedHttpResult>> (
+                Created<CommentResponse>, NotFound, UnauthorizedHttpResult, ValidationProblem>> (
             Guid id,
             CreateCommentRequest request,
             HttpContext context,
@@ -68,11 +78,21 @@ public static class ForumEndpoints
                 return TypedResults.Unauthorized();
             }
 
-            var comment = await forum.AddCommentAsync(
-                id, user.Id, request, cancellationToken);
-            return comment is null
-                ? TypedResults.NotFound()
-                : TypedResults.Created($"/api/posts/{id}", comment);
+            try
+            {
+                var comment = await forum.AddCommentAsync(
+                    id, user.Id, request, cancellationToken);
+                return comment is null
+                    ? TypedResults.NotFound()
+                    : TypedResults.Created($"/api/posts/{id}", comment);
+            }
+            catch (ImageValidationException exception)
+            {
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["imageIds"] = [exception.Message]
+                });
+            }
         }).RequireAuthorization()
           .WithSummary("Add a comment");
     }

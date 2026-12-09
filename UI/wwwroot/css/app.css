@@ -72,6 +72,12 @@ main {
     object-fit: cover;
 }
 
+.forum-attachment {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+}
+
 .post-title {
     color: inherit;
     text-decoration: none;

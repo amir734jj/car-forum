@@ -63,6 +63,14 @@ public interface IForumApi
         [Body] GlobalConfig request,
         CancellationToken cancellationToken = default);
 
+    [Delete("/api/admin/posts/{id}")]
+    Task<IApiResponse> DeletePostAsync(
+        Guid id, CancellationToken cancellationToken = default);
+
+    [Delete("/api/admin/comments/{id}")]
+    Task<IApiResponse> DeleteCommentAsync(
+        Guid id, CancellationToken cancellationToken = default);
+
     [Get("/api/admin/users")]
     Task<AdminUserResponse[]> GetAdminUsersAsync(
         CancellationToken cancellationToken = default);

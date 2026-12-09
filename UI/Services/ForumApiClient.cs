@@ -71,6 +71,20 @@ public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
         await response.EnsureSuccessfulAsync();
     }
 
+    public async Task DeletePostAsync(
+        Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await api.DeletePostAsync(id, cancellationToken);
+        await response.EnsureSuccessfulAsync();
+    }
+
+    public async Task DeleteCommentAsync(
+        Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await api.DeleteCommentAsync(id, cancellationToken);
+        await response.EnsureSuccessfulAsync();
+    }
+
     public Task<AdminUserResponse[]> GetAdminUsersAsync() =>
         api.GetAdminUsersAsync();
 

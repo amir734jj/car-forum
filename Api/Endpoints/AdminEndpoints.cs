@@ -27,6 +27,28 @@ public static class AdminEndpoints
             return TypedResults.NoContent();
         }).WithSummary("Save global configuration");
 
+        group.MapDelete("/posts/{id:guid}", async Task<Results<NoContent, NotFound>> (
+            Guid id,
+            IAdminService adminService,
+            CancellationToken cancellationToken) =>
+        {
+            var deleted = await adminService.DeletePostAsync(id, cancellationToken);
+            return deleted ? TypedResults.NoContent() : TypedResults.NotFound();
+        })
+            .WithSummary("Delete a discussion")
+            .WithDescription("Administrators can permanently delete a discussion and all its comments in one transaction.");
+
+        group.MapDelete("/comments/{id:guid}", async Task<Results<NoContent, NotFound>> (
+            Guid id,
+            IAdminService adminService,
+            CancellationToken cancellationToken) =>
+        {
+            var deleted = await adminService.DeleteCommentAsync(id, cancellationToken);
+            return deleted ? TypedResults.NoContent() : TypedResults.NotFound();
+        })
+            .WithSummary("Delete a comment")
+            .WithDescription("Administrators can permanently delete an individual comment.");
+
         group.MapGet("/users", async (
             IAdminService adminService,
             CancellationToken cancellationToken) =>

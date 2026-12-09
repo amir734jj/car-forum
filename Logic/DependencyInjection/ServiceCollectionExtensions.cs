@@ -65,6 +65,7 @@ public static partial class ServiceCollectionExtensions
         services
             .AddSingleton<IDbConnectionFactory, DbConnectionFactory>()
             .AddSingleton<DatabaseContext>()
+            .AddSingleton<IImageObjectStorage, SpacesImageObjectStorage>()
             .AddApplicationSingletons()
             .AddApplicationScopedServices()
             .AddIdentityStore()

@@ -1,6 +1,8 @@
 @page "/posts/{Id:guid}"
 @inject ForumApiClient Api
 @inject ForumAppState State
+@inject NavigationManager Navigation
+@inject IHxMessageBoxService MessageBox
 
 <PageTitle>@(_details?.Post.Title ?? "Discussion")</PageTitle>
 
@@ -21,6 +23,18 @@ else if (_details is null)
 }
 else
 {
+    <HxBreadcrumb>
+        <HxBreadcrumbItem Href="/" Text="Discussions" />
+        <HxBreadcrumbItem Href="@GetVehicleDiscussionsUrl(_details.Post)"
+                          Text="@($"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}")" />
+        <HxBreadcrumbItem Text="@_details.Post.Title" Active="true" />
+    </HxBreadcrumb>
+
+    @if (!string.IsNullOrWhiteSpace(_moderationError))
+    {
+        <HxAlert Color="ThemeColor.Danger">@_moderationError</HxAlert>
+    }
+
     <article>
         <HxCard CssClass="border-0 shadow-sm mb-4 overflow-hidden" BodyCssClass="p-4"
                 ImageSrc="@(string.IsNullOrWhiteSpace(_details.Post.PhotoUrl) ? null : _details.Post.PhotoUrl)"
@@ -32,6 +46,13 @@ else
                     Posted by @_details.Post.Author on @_details.Post.CreatedAt.LocalDateTime
                 </div>
                 <HxCardText CssClass="post-body">@_details.Post.Body</HxCardText>
+                <ImageGallery Images="@_details.Post.Images" />
+                @if (State.CurrentUser?.IsAdmin == true)
+                {
+                    <HxButton Text="Delete discussion" CssClass="mt-3" Color="ThemeColor.Danger"
+                              Outline="true" Size="ButtonSize.Small" OnClick="DeletePostAsync"
+                              Enabled="@(!_deleting && !_commenting)" />
+                }
             </BodyTemplate>
         </HxCard>
     </article>
@@ -44,9 +65,19 @@ else
                 <HxCard CssClass="border-0 shadow-sm">
                     <BodyTemplate>
                         <HxCardText CssClass="mb-2">@comment.Body</HxCardText>
-                        <span class="small text-body-secondary">
-                            @comment.Author · @comment.CreatedAt.LocalDateTime
-                        </span>
+                        <ImageGallery Images="@comment.Images" />
+                        <div class="d-flex justify-content-between align-items-center gap-3">
+                            <span class="small text-body-secondary">
+                                @comment.Author · @comment.CreatedAt.LocalDateTime
+                            </span>
+                            @if (State.CurrentUser?.IsAdmin == true)
+                            {
+                                <HxButton Text="Delete comment" Color="ThemeColor.Danger"
+                                          Outline="true" Size="ButtonSize.Small"
+                                          OnClick="() => DeleteCommentAsync(comment.Id)"
+                                          Enabled="@(!_deleting && !_commenting)" />
+                            }
+                        </div>
                     </BodyTemplate>
                 </HxCard>
             }
@@ -60,12 +91,17 @@ else
         }
         else
         {
+            @if (!string.IsNullOrWhiteSpace(_commentError))
+            {
+                <HxAlert Color="ThemeColor.Danger">@_commentError</HxAlert>
+            }
             <EditForm Model="_comment" OnValidSubmit="AddCommentAsync">
                 <HxCard CssClass="border-primary">
                     <BodyTemplate>
                         <HxInputTextArea Label="Add a comment" rows="4" @bind-Value="_comment.Body" />
+                        <ImageUpload @key="_comment" @ref="_commentImages" Disabled="@(_commenting || _deleting)" />
                         <HxSubmit CssClass="mt-3"
-                                  Color="ThemeColor.Primary" Text="Comment" Enabled="!_commenting" />
+                                  Color="ThemeColor.Primary" Text="Comment" Enabled="@(!_commenting && !_deleting)" />
                     </BodyTemplate>
                 </HxCard>
             </EditForm>
@@ -79,12 +115,26 @@ else
     private CommentEditor _comment = new();
     private bool _loading = true;
     private bool _commenting;
+    private bool _deleting;
     private string? _error;
+    private string? _moderationError;
+    private string? _commentError;
+    private ImageUpload? _commentImages;
+
+    private string GetVehicleDiscussionsUrl(PostResponse post) =>
+        Navigation.GetUriWithQueryParameters(Navigation.BaseUri, new Dictionary<string, object?>
+        {
+            ["make"] = post.Make,
+            ["model"] = post.Model,
+            ["year"] = post.Year
+        });
 
     protected override async Task OnParametersSetAsync()
     {
         _loading = true;
         _error = null;
+        _moderationError = null;
+        _commentError = null;
         try
         {
             _details = await Api.GetPostAsync(Id);
@@ -107,19 +157,94 @@ else
         }
 
         _commenting = true;
+        _commentError = null;
         try
         {
-            var comment = await Api.AddCommentAsync(Id, new CreateCommentRequest { Body = _comment.Body });
+            var uploader = _commentImages ?? throw new InvalidOperationException("The image uploader is not ready.");
+            var imageIds = await uploader.UploadAsync();
+            var comment = await Api.AddCommentAsync(Id, new CreateCommentRequest
+            {
+                Body = _comment.Body,
+                ImageIds = imageIds
+            });
             _details = _details with { Comments = _details.Comments.Append(comment).ToList() };
             _comment = new();
         }
         catch (Exception ex)
         {
-            _error = ex.Message;
+            _commentError = ex.Message;
         }
         finally
         {
             _commenting = false;
+        }
+    }
+
+    private async Task DeletePostAsync()
+    {
+        if (_details is null || _deleting)
+        {
+            return;
+        }
+
+        var post = _details.Post;
+        _deleting = true;
+        _moderationError = null;
+        try
+        {
+            if (!await MessageBox.ConfirmAsync("Delete discussion?",
+                    $"Permanently delete \"{post.Title}\" and all its comments? This cannot be undone."))
+            {
+                return;
+            }
+
+            await Api.DeletePostAsync(post.Id);
+            Navigation.NavigateTo(GetVehicleDiscussionsUrl(post));
+        }
+        catch (Exception ex)
+        {
+            _moderationError = $"Unable to delete the discussion: {ex.Message}";
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+
+    private async Task DeleteCommentAsync(Guid commentId)
+    {
+        if (_details is null || _deleting)
+        {
+            return;
+        }
+
+        var postId = _details.Post.Id;
+        _deleting = true;
+        _moderationError = null;
+        try
+        {
+            if (!await MessageBox.ConfirmAsync("Delete comment?",
+                    "Permanently delete this comment? This cannot be undone."))
+            {
+                return;
+            }
+
+            await Api.DeleteCommentAsync(commentId);
+            if (_details?.Post.Id == postId)
+            {
+                _details = _details with
+                {
+                    Comments = _details.Comments.Where(comment => comment.Id != commentId).ToArray()
+                };
+            }
+        }
+        catch (Exception ex)
+        {
+            _moderationError = $"Unable to delete the comment: {ex.Message}";
+        }
+        finally
+        {
+            _deleting = false;
         }
     }
 

@@ -3,6 +3,7 @@ using UI;
 using UI.Serialization;
 using UI.Services;
 using Havit.Blazor.Components.Web;
+using Havit.Blazor.Components.Web.Bootstrap;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Refit;
@@ -29,5 +30,6 @@ builder.Services.AddRefitGeneratedClient<IForumApi>(refitSettings)
 builder.Services.AddScoped<ForumApiClient>();
 builder.Services.AddScoped<ForumAppState>();
 builder.Services.AddHxServices();
+builder.Services.AddHxMessageBoxHost();
 
 await builder.Build().RunAsync();

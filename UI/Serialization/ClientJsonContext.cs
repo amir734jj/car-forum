@@ -20,4 +20,5 @@ namespace UI.Serialization;
 [JsonSerializable(typeof(GlobalConfig))]
 [JsonSerializable(typeof(AdminUserResponse[]))]
 [JsonSerializable(typeof(UpdateUserRoleRequest))]
+[JsonSerializable(typeof(ImageResponse))]
 public sealed partial class ClientJsonContext : JsonSerializerContext;

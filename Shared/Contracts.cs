@@ -55,8 +55,8 @@ public sealed record CreatePostRequest
     [Required, StringLength(10000, MinimumLength = 3)]
     public required string Body { get; init; }
 
-    [StringLength(17, MinimumLength = 17)]
-    public string? Vin { get; init; }
+    [Required, MaxLength(ImageUploadLimits.MaxImages)]
+    public Guid[] ImageIds { get; init; } = [];
 }
 
 /// <summary>A post in the car forum.</summary>
@@ -71,7 +71,13 @@ public sealed record PostResponse(
     string? PhotoUrl,
     string Author,
     DateTimeOffset CreatedAt,
-    int CommentCount);
+    int CommentCount)
+{
+    public IReadOnlyList<ImageResponse> Images { get; init; } = [];
+}
+
+/// <summary>An uploaded image with an application-proxied viewing URL.</summary>
+public sealed record ImageResponse(Guid Id, string Url);
 
 /// <summary>A post with its comments.</summary>
 public sealed record PostDetailsResponse(PostResponse Post, IReadOnlyList<CommentResponse> Comments);
@@ -81,13 +87,19 @@ public sealed record CommentResponse(
     Guid Id,
     string Body,
     string Author,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    public IReadOnlyList<ImageResponse> Images { get; init; } = [];
+}
 
 /// <summary>Payload for adding a comment.</summary>
 public sealed record CreateCommentRequest
 {
     [Required, StringLength(3000, MinimumLength = 1)]
     public required string Body { get; init; }
+
+    [Required, MaxLength(ImageUploadLimits.MaxImages)]
+    public Guid[] ImageIds { get; init; } = [];
 }
 
 /// <summary>Application-wide configuration persisted as key/value database rows.</summary>
