@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Shared.Attributes;
 
 namespace Shared;
 
@@ -56,7 +57,7 @@ public sealed record CreatePostRequest
     [Required, StringLength(10000, MinimumLength = 3)]
     public required string Body { get; init; }
 
-    [Required, MaxLength(ImageUploadLimits.MaxImages)]
+    [Required, MaxArrayLength(ImageUploadLimits.MaxImages)]
     public Guid[] ImageIds { get; init; } = [];
 }
 
@@ -103,7 +104,7 @@ public sealed record CreateCommentRequest
     [Required, StringLength(3000, MinimumLength = 1)]
     public required string Body { get; init; }
 
-    [Required, MaxLength(ImageUploadLimits.MaxImages)]
+    [Required, MaxArrayLength(ImageUploadLimits.MaxImages)]
     public Guid[] ImageIds { get; init; } = [];
 }
 
