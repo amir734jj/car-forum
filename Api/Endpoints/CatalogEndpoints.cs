@@ -41,9 +41,13 @@ public static class CatalogEndpoints
                 return TypedResults.BadRequest("A make of at most 100 characters is required.");
             }
 
-            if (year is null or < 1900 or > 2100)
+            var maximumYear = VehicleYearLimits.Maximum;
+            if (year is not { } requestedYear ||
+                requestedYear < VehicleYearLimits.Minimum ||
+                requestedYear > maximumYear)
             {
-                return TypedResults.BadRequest("A model year between 1900 and 2100 is required.");
+                return TypedResults.BadRequest(
+                    $"A model year between {VehicleYearLimits.Minimum} and {maximumYear} is required.");
             }
 
             if (model?.Length > 100)
@@ -61,7 +65,7 @@ public static class CatalogEndpoints
 
             var term = model?.Trim();
             var cars = (await catalog.GetCarsAsync(
-                    matchingMakes, year.Value, cancellationToken))
+                    matchingMakes, requestedYear, cancellationToken))
                 .Where(car => string.IsNullOrEmpty(term) ||
                     string.Equals(car.Model, term, StringComparison.OrdinalIgnoreCase))
                 .Select(car => new CarSearchResponse(

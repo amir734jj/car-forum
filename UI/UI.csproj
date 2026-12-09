@@ -22,8 +22,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.1" PrivateAssets="all" />
     <PackageReference Include="Microsoft.NET.ILLink.Tasks" Version="11.0.1" />
     <PackageReference Include="Microsoft.NET.Sdk.WebAssembly.Pack" Version="11.0.1" />
-    <PackageReference Include="Refit" Version="18.0.0" />
-    <PackageReference Include="Refit.HttpClientFactory" Version="18.0.0" />
+    <PackageReference Include="Refit" Version="18.1.0" />
+    <PackageReference Include="Refit.HttpClientFactory" Version="18.1.0" />
   </ItemGroup>
 
   <ItemGroup>

@@ -39,7 +39,8 @@
                 </div>
                 <div class="row g-3">
                     <div class="col-5">
-                        <HxInputNumber TValue="int" Label="Year" Type="InputType.Number" min="1900" max="2100"
+                        <HxInputNumber TValue="int" Label="Year" Type="InputType.Number"
+                                       min="@VehicleYearLimits.Minimum" max="@VehicleYearLimits.Maximum"
                                        @bind-Value="_year" @bind-Value:after="RefreshModelsAsync" />
                     </div>
                     <div class="col-7">
@@ -185,7 +186,7 @@
     private (string? Make, string? Model, int? Year)? _loadedFilters;
     private VehicleMakeResponse? _selectedMake;
     private CarSearchResponse? _selectedModel;
-    private int _year = DateTime.UtcNow.Year;
+    private int _year = VehicleYearLimits.Maximum;
     private string? _error;
     private string? _suggestionsError;
     private VehicleMakeResponse[] _makes = [];
@@ -204,7 +205,9 @@
     private ImageUpload? _postImages;
 
     private bool HasSelectedMake =>
-        _selectedMake is not null && _year is >= 1900 and <= 2100;
+        _selectedMake is not null &&
+        _year >= VehicleYearLimits.Minimum &&
+        _year <= VehicleYearLimits.Maximum;
 
     protected override async Task OnParametersSetAsync()
     {

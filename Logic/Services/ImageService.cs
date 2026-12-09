@@ -1,12 +1,12 @@
 using Data;
 using Data.Extensions;
+using FileSignatures;
+using FileSignatures.Formats;
 using Logic.DependencyInjection;
 using Logic.Interfaces;
 using Microsoft.Extensions.Logging;
 using Models.Entities;
 using Shared;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
 using SqlQueryBuilderAot.Enums;
 using SqlQueryBuilderAot.Rendering.Plans;
 
@@ -18,6 +18,13 @@ public sealed class ImageService(
     IImageObjectStorage storage,
     ILogger<ImageService> logger) : IImageService, IApplicationScoped
 {
+    private static readonly FileFormatInspector ImageFormatInspector = new([
+        new Jpeg(),
+        new Png(),
+        new Gif(),
+        new Webp()
+    ]);
+
     public bool IsConfigured => storage.IsConfigured;
 
     public async Task<ImageResponse> UploadAsync(
@@ -177,19 +184,11 @@ public sealed class ImageService(
         }
     }
 
-    private static (string ContentType, string Extension) Identify(ReadOnlySpan<byte> content)
+    private static (string ContentType, string Extension) Identify(byte[] content)
     {
-        IImageFormat format;
-        try
-        {
-            format = Image.DetectFormat(content);
-        }
-        catch (ImageFormatException)
-        {
-            throw new ImageValidationException("Only JPEG, PNG, GIF and WebP images are supported.");
-        }
-
-        return format.DefaultMimeType switch
+        using var stream = new MemoryStream(content, writable: false);
+        var format = ImageFormatInspector.DetermineFileFormat(stream);
+        return format?.MediaType switch
         {
             "image/jpeg" => ("image/jpeg", "jpg"),
             "image/png" => ("image/png", "png"),

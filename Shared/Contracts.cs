@@ -46,7 +46,7 @@ public sealed record CreatePostRequest
     [Required, StringLength(100)]
     public required string Model { get; init; }
 
-    [Range(1900, 2100)]
+    [CurrentYearRange]
     public required int Year { get; init; }
 
     [Required, StringLength(160, MinimumLength = 3)]
