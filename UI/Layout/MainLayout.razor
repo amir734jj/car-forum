@@ -14,7 +14,7 @@
             <div class="d-flex flex-wrap gap-3 align-items-center ms-lg-auto py-2 py-lg-0">
                 <HxNav CssClass="flex-row gap-3 align-items-center">
                     <HxNavLink Href="/" Match="NavLinkMatch.All">Browse</HxNavLink>
-                    @if (State.CurrentUser?.IsAdmin == true)
+                    @if (State.Loaded && State.CurrentUser?.IsAdmin == true)
                     {
                         <HxNavLink Href="/admin">Admin</HxNavLink>
                     }
@@ -28,7 +28,10 @@
                 {
                     <HxNavLink Href="@($"/users/{State.CurrentUser.Id}")"
                                CssClass="text-light small d-flex align-items-center gap-2">
-                        <img class="avatar avatar-small" src="@Api.ResolveApiUrl(State.CurrentUser.AvatarUrl)" alt="" />
+                        <img class="avatar avatar-small"
+                             style="width:28px;height:28px;max-width:28px;max-height:28px"
+                             width="28" height="28"
+                             src="@Api.ResolveApiUrl(State.CurrentUser.AvatarUrl)" alt="" />
                         @State.CurrentUser.DisplayName
                     </HxNavLink>
                     <HxButton Text="Sign out" Color="ThemeColor.Light" Size="ButtonSize.Small"

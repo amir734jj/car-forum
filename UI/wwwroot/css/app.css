@@ -78,22 +78,22 @@ main {
     object-fit: cover;
 }
 
-.avatar {
+img.avatar {
     display: inline-block;
     flex: 0 0 auto;
-    width: 56px;
-    height: 56px;
-    max-width: 56px;
-    max-height: 56px;
+    width: 56px !important;
+    height: 56px !important;
+    max-width: 56px !important;
+    max-height: 56px !important;
     border-radius: 50%;
     object-fit: cover;
 }
 
-.avatar.avatar-small {
-    width: 28px;
-    height: 28px;
-    max-width: 28px;
-    max-height: 28px;
+img.avatar.avatar-small {
+    width: 28px !important;
+    height: 28px !important;
+    max-width: 28px !important;
+    max-height: 28px !important;
 }
 
 .forum-attachment {

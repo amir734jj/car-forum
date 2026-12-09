@@ -43,7 +43,10 @@ else
                 <HxBadge Color="ThemeColor.Primary">@_details.Post.Year @_details.Post.Make @_details.Post.Model</HxBadge>
                 <HxCardTitle HtmlElement="h1" CssClass="mt-3">@_details.Post.Title</HxCardTitle>
                 <div class="text-body-secondary small mb-3">
-                    <img class="avatar avatar-small me-1" src="@Api.ResolveApiUrl(_details.Post.AuthorAvatarUrl)" alt="" />
+                    <img class="avatar avatar-small me-1"
+                         width="28" height="28"
+                         style="width:28px;height:28px;max-width:28px;max-height:28px"
+                         src="@Api.ResolveApiUrl(_details.Post.AuthorAvatarUrl)" alt="" />
                     Posted by <HxNavLink Href="@($"/users/{_details.Post.AuthorId}")" CssClass="d-inline p-0">@_details.Post.Author</HxNavLink>
                     on @_details.Post.CreatedAt.LocalDateTime
                 </div>
@@ -70,7 +73,10 @@ else
                         <ImageGallery Images="@comment.Images" />
                         <div class="d-flex justify-content-between align-items-center gap-3">
                             <span class="small text-body-secondary">
-                                <img class="avatar avatar-small me-1" src="@Api.ResolveApiUrl(comment.AuthorAvatarUrl)" alt="" />
+                                <img class="avatar avatar-small me-1"
+                                     width="28" height="28"
+                                     style="width:28px;height:28px;max-width:28px;max-height:28px"
+                                     src="@Api.ResolveApiUrl(comment.AuthorAvatarUrl)" alt="" />
                                 <HxNavLink Href="@($"/users/{comment.AuthorId}")" CssClass="d-inline p-0">@comment.Author</HxNavLink> · @comment.CreatedAt.LocalDateTime
                             </span>
                             @if (State.CurrentUser?.IsAdmin == true)

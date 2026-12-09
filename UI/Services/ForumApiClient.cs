@@ -15,10 +15,19 @@ public sealed class ForumApiClient(
     public async Task<UserResponse?> GetCurrentUserAsync(
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(await tokens.GetAsync()))
+        {
+            return null;
+        }
+
         using var response = await api.GetCurrentUserAsync(cancellationToken);
-        return response.StatusCode == HttpStatusCode.Unauthorized
-            ? null
-            : response.Content;
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            await tokens.ClearAsync();
+            return null;
+        }
+
+        return response.Content;
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
@@ -136,21 +145,35 @@ public sealed class ForumApiClient(
 
 public sealed class ForumAppState(ForumApiClient api)
 {
+    private Task? _initialization;
+
     public UserResponse? CurrentUser { get; private set; }
     public bool Loaded { get; private set; }
 
     public event Action? Changed;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
     {
         if (Loaded)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        CurrentUser = await api.GetCurrentUserAsync();
-        Loaded = true;
-        Changed?.Invoke();
+        return _initialization ??= InitializeCoreAsync();
+    }
+
+    private async Task InitializeCoreAsync()
+    {
+        try
+        {
+            CurrentUser = await api.GetCurrentUserAsync();
+        }
+        finally
+        {
+            Loaded = true;
+            _initialization = null;
+            Changed?.Invoke();
+        }
     }
 
     public async Task LoginAsync(LoginRequest request) =>
@@ -169,6 +192,7 @@ public sealed class ForumAppState(ForumApiClient api)
     {
         CurrentUser = user;
         Loaded = true;
+        _initialization = null;
         Changed?.Invoke();
     }
 }

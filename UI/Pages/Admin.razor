@@ -4,7 +4,11 @@
 
 <PageTitle>Administration</PageTitle>
 
-@if (State.CurrentUser?.IsAdmin != true)
+@if (!State.Loaded)
+{
+    <div class="text-center py-5"><HxSpinner Color="ThemeColor.Primary" /></div>
+}
+else if (State.CurrentUser?.IsAdmin != true)
 {
     <HxAlert Color="ThemeColor.Warning">Administrator access is required.</HxAlert>
 }
@@ -69,8 +73,18 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        await State.InitializeAsync();
-        await LoadAsync();
+        try
+        {
+            await State.InitializeAsync();
+            await LoadAsync();
+        }
+        catch (Refit.ApiException exception) when (
+            exception.StatusCode is System.Net.HttpStatusCode.Unauthorized or
+                System.Net.HttpStatusCode.Forbidden)
+        {
+            _message = "Your session is not authorized to use this page. Sign in again with an administrator account.";
+            _success = false;
+        }
     }
 
     private async Task LoadAsync()
