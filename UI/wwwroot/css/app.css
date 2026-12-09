@@ -79,15 +79,21 @@ main {
 }
 
 .avatar {
+    display: inline-block;
+    flex: 0 0 auto;
     width: 56px;
     height: 56px;
+    max-width: 56px;
+    max-height: 56px;
     border-radius: 50%;
     object-fit: cover;
 }
 
-.avatar-small {
+.avatar.avatar-small {
     width: 28px;
     height: 28px;
+    max-width: 28px;
+    max-height: 28px;
 }
 
 .forum-attachment {
