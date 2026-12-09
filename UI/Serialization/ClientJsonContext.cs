@@ -22,7 +22,10 @@ namespace UI.Serialization;
 [JsonSerializable(typeof(UpdateUserRoleRequest))]
 [JsonSerializable(typeof(ImageResponse))]
 [JsonSerializable(typeof(UserProfileResponse))]
+[JsonSerializable(typeof(ProfileCommentResponse))]
+[JsonSerializable(typeof(IReadOnlyList<ProfileCommentResponse>))]
 [JsonSerializable(typeof(GarageCarResponse))]
+[JsonSerializable(typeof(IReadOnlyList<GarageCarResponse>))]
 [JsonSerializable(typeof(AddGarageCarRequest))]
 [JsonSerializable(typeof(UpdateProfileRequest))]
 public sealed partial class ClientJsonContext : JsonSerializerContext;

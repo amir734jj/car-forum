@@ -118,7 +118,13 @@ public sealed class ForumApiClient(
         Guid id, CancellationToken cancellationToken = default)
     {
         using var response = await api.GetUserProfileAsync(id, cancellationToken);
-        return response.StatusCode == HttpStatusCode.NotFound ? null : response.Content;
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        await response.EnsureSuccessfulAsync();
+        return response.Content;
     }
 
     public Task<GarageCarResponse> AddGarageCarAsync(AddGarageCarRequest request) =>

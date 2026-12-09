@@ -216,6 +216,9 @@ else
     protected override async Task OnParametersSetAsync()
     {
         _loading = true;
+        _profile = null;
+        _error = null;
+        _message = null;
         try
         {
             _profile = await Api.GetUserProfileAsync(Id);

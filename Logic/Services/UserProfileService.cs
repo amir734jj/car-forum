@@ -21,7 +21,7 @@ public sealed class UserProfileService(
         Guid userId, CancellationToken cancellationToken)
     {
         var userQuery = pipeline.Build(builder => builder.CreateSelect<UserRow>()
-            .Select(row => row.Id, row => row.DisplayName, row => row.Bio, row => row.CreatedAt)
+            .SelectAll()
             .Where(row => row.Id, WhereOperator.Equal, userId));
         var user = await database.ExecuteAsync(userQuery,
             (connection, transaction) => connection.QuerySingleOrDefaultAsync<UserRow>(
