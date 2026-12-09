@@ -181,6 +181,13 @@ a:focus-visible {
     flex-wrap: wrap;
 }
 
+.discussion-actions {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-left: auto;
+}
+
 .post-actions,
 .comment-actions {
     display: flex;

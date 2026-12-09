@@ -132,15 +132,17 @@ else
                         <ImageGallery Images="@post.Images" />
                         <div class="discussion-footer small text-body-secondary">
                             <span>By <HxNavLink Href="@($"/users/{post.AuthorId}")" CssClass="d-inline p-0">@post.Author</HxNavLink> · @post.CreatedAt.LocalDateTime</span>
-                            <span>@post.CommentCount comment@(post.CommentCount == 1 ? "" : "s")</span>
-                            <HxButton
-                                Text="@post.LikeCount.ToString()"
-                                Icon="@(post.IsLikedByCurrentUser ? BootstrapIcon.HandThumbsUpFill : BootstrapIcon.HandThumbsUp)"
-                                Color="@(post.IsLikedByCurrentUser ? ThemeColor.Primary : ThemeColor.Secondary)"
-                                Outline="@(!post.IsLikedByCurrentUser)"
-                                Size="ButtonSize.Small"
-                                OnClick="() => TogglePostLikeAsync(post)"
-                                Enabled="@(!_likingPosts.Contains(post.Id) && State.CurrentUser is not null && State.CurrentUser.Id != post.AuthorId)" />
+                            <div class="discussion-actions">
+                                <span>@post.CommentCount comment@(post.CommentCount == 1 ? "" : "s")</span>
+                                <HxButton
+                                    Text="@post.LikeCount.ToString()"
+                                    Icon="@(post.IsLikedByCurrentUser ? BootstrapIcon.HandThumbsUpFill : BootstrapIcon.HandThumbsUp)"
+                                    Color="@(post.IsLikedByCurrentUser ? ThemeColor.Primary : ThemeColor.Secondary)"
+                                    Outline="@(!post.IsLikedByCurrentUser)"
+                                    Size="ButtonSize.Small"
+                                    OnClick="() => TogglePostLikeAsync(post)"
+                                    Enabled="@(!_likingPosts.Contains(post.Id) && State.CurrentUser is not null && State.CurrentUser.Id != post.AuthorId)" />
+                            </div>
                         </div>
                     </BodyTemplate>
                 </HxCard>
