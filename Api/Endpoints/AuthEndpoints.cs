@@ -8,12 +8,9 @@ using Models.Entities;
 
 namespace Api.Endpoints;
 
-/// <summary>Describes a registration conflict.</summary>
-public sealed record RegistrationErrorResponse(string? Error);
-
-public static class AuthEndpoints
+internal static class AuthEndpoints
 {
-    public static void MapAuthEndpoints(IEndpointRouteBuilder app)
+    internal static void MapAuthEndpoints(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/auth").WithTags("Authentication");
 

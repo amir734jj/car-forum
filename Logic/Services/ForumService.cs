@@ -8,7 +8,7 @@ using SqlQueryBuilderAot.Enums;
 
 namespace Logic.Services;
 
-public sealed class ForumService(
+internal sealed class ForumService(
     DatabaseContext database,
     IImageService images) : IForumService
 {

@@ -10,7 +10,7 @@ using Models.Entities;
 
 namespace Logic.Services;
 
-public sealed class JwtTokenService(
+internal sealed class JwtTokenService(
     IConfiguration configuration,
     UserManager<ApplicationUser> userManager) : IJwtTokenService
 {

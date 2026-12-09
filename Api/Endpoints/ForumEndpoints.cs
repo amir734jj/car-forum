@@ -7,9 +7,9 @@ using Models.Entities;
 
 namespace Api.Endpoints;
 
-public static class ForumEndpoints
+internal static class ForumEndpoints
 {
-    public static void MapForumEndpoints(IEndpointRouteBuilder app)
+    internal static void MapForumEndpoints(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/posts").WithTags("Forum");
 

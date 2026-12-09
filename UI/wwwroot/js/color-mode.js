@@ -34,8 +34,7 @@
     });
 
     function toggle() {
-        const current = preferences.indexOf(preference);
-        const next = preferences[(current + 1) % preferences.length];
+        const next = document.documentElement.dataset.bsTheme === "dark" ? "light" : "dark";
         apply(next);
         return next;
     }

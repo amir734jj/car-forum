@@ -8,7 +8,7 @@ using SqlQueryBuilderAot.Enums;
 
 namespace Logic.Services;
 
-public sealed class DapperUserStore(
+internal sealed class DapperUserStore(
     DatabaseContext database) :
     IUserStore<ApplicationUser>,
     IUserPasswordStore<ApplicationUser>,
@@ -261,7 +261,7 @@ public sealed class DapperUserStore(
     }
 }
 
-public sealed class DapperRoleStore(
+internal sealed class DapperRoleStore(
     DatabaseContext database) : IRoleStore<ApplicationRole>
 {
     public void Dispose() { }

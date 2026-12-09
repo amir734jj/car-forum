@@ -10,7 +10,7 @@ using SqlQueryBuilderAot.Enums;
 
 namespace Logic.Services;
 
-public sealed class ImageService(
+internal sealed class ImageService(
     DatabaseContext database,
     IImageObjectStorage storage,
     ILogger<ImageService> logger) : IImageService, IApplicationScoped

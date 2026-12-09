@@ -2,7 +2,7 @@ using System.Net.Http.Headers;
 
 namespace UI.Services;
 
-public sealed class BearerTokenHandler(AccessTokenStore tokens) : DelegatingHandler
+internal sealed class BearerTokenHandler(AccessTokenStore tokens) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)

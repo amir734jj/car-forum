@@ -8,7 +8,7 @@ using SqlQueryBuilderAot.Enums;
 
 namespace Logic.Services;
 
-public sealed class GlobalConfigService(
+internal sealed class GlobalConfigService(
     DatabaseContext database) : IGlobalConfigService, IApplicationSingleton
 {
     private GlobalConfig? _cache;

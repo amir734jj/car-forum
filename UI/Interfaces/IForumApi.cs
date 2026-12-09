@@ -3,7 +3,7 @@ using Shared;
 
 namespace UI.Interfaces;
 
-public interface IForumApi
+internal interface IForumApi
 {
     [Get("/api/auth/me")]
     Task<ApiResponse<UserResponse>> GetCurrentUserAsync(

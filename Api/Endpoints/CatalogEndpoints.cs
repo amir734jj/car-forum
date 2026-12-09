@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Api.Endpoints;
 
-public static class CatalogEndpoints
+internal static class CatalogEndpoints
 {
-    public static void MapCatalogEndpoints(IEndpointRouteBuilder app)
+    internal static void MapCatalogEndpoints(IEndpointRouteBuilder app)
     {
         app.MapGet("/api/makes", async Task<Results<
                 Ok<VehicleMakeResponse[]>, BadRequest<string>>> (

@@ -3,10 +3,11 @@ using Refit;
 using Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
+using System.Text.Json;
 
 namespace UI.Services;
 
-public sealed class ForumApiClient(
+internal sealed class ForumApiClient(
     IForumApi api,
     AccessTokenStore tokens,
     IConfiguration configuration,
@@ -32,9 +33,26 @@ public sealed class ForumApiClient(
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
-        var response = await api.RegisterAsync(request);
-        await tokens.SetAsync(response.AccessToken);
-        return response;
+        try
+        {
+            var response = await api.RegisterAsync(request);
+            await tokens.SetAsync(response.AccessToken);
+            return response;
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Conflict &&
+                                      !string.IsNullOrWhiteSpace(ex.Content))
+        {
+            var error = JsonSerializer.Deserialize(
+                ex.Content,
+                UI.Serialization.ClientJsonContext.Default.RegistrationErrorResponse);
+            throw new InvalidOperationException(
+                error?.Error ?? "Unable to create this account.");
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
+        {
+            throw new InvalidOperationException(
+                "Check your email and password, then try again.");
+        }
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
@@ -182,7 +200,7 @@ public sealed class ForumApiClient(
         new Uri(new Uri(configuration["ApiBaseUrl"] ?? navigation.BaseUri), url).AbsoluteUri;
 }
 
-public sealed class ForumAppState(ForumApiClient api)
+internal sealed class ForumAppState(ForumApiClient api)
 {
     private Task? _initialization;
 

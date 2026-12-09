@@ -8,9 +8,9 @@ using Shared;
 
 namespace Api.Endpoints;
 
-public static class ImageEndpoints
+internal static class ImageEndpoints
 {
-    public static void MapImageEndpoints(IEndpointRouteBuilder app)
+    internal static void MapImageEndpoints(IEndpointRouteBuilder app)
     {
         app.MapGet("/api/images/{id:guid}", async Task<Results<PushStreamHttpResult, NotFound, ProblemHttpResult>> (
             Guid id,

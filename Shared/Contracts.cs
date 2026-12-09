@@ -10,6 +10,8 @@ public sealed record RegisterRequest
     public required string Email { get; init; }
 
     [Required, StringLength(100, MinimumLength = 8)]
+    [RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$",
+        ErrorMessage = "Use at least 8 characters with uppercase, lowercase, and a number.")]
     public required string Password { get; init; }
 
     [Required, StringLength(100, MinimumLength = 2)]
@@ -32,6 +34,9 @@ public sealed record UserResponse(
 
 /// <summary>A signed-in user and bearer token returned by authentication endpoints.</summary>
 public sealed record AuthResponse(UserResponse User, string AccessToken);
+
+/// <summary>Describes a registration failure.</summary>
+public sealed record RegistrationErrorResponse(string? Error);
 
 /// <summary>A make and model returned by the vehicle catalog.</summary>
 public sealed record CarSearchResponse(int MakeId, string Make, int ModelId, string Model, int Year);

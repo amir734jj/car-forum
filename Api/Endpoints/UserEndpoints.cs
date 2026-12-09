@@ -8,9 +8,9 @@ using Shared;
 
 namespace Api.Endpoints;
 
-public static class UserEndpoints
+internal static class UserEndpoints
 {
-    public static void MapUserEndpoints(IEndpointRouteBuilder app)
+    internal static void MapUserEndpoints(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/users").WithTags("Users");
 

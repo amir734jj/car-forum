@@ -9,7 +9,7 @@ using SqlQueryBuilderAot.Enums;
 
 namespace Logic.Services;
 
-public sealed class UserProfileService(
+internal sealed class UserProfileService(
     DatabaseContext database,
     IForumService forum,
     IImageService images) : IUserProfileService, IApplicationScoped

@@ -2,7 +2,7 @@ using Logic.Interfaces;
 
 namespace Api.Services;
 
-public sealed class ImageCleanupService(
+internal sealed class ImageCleanupService(
     IServiceScopeFactory scopes, ILogger<ImageCleanupService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

@@ -2,11 +2,11 @@ using Shared;
 
 namespace Api.Endpoints;
 
-public static class BrandingEndpoints
+internal static class BrandingEndpoints
 {
     private const string CacheTag = "\"car-forum-favicon-v1\"";
 
-    public static void MapBrandingEndpoints(IEndpointRouteBuilder app)
+    internal static void MapBrandingEndpoints(IEndpointRouteBuilder app)
     {
         app.MapGet("/api/branding/theme", async (
             IGlobalConfigService config,

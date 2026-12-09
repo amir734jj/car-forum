@@ -7,9 +7,9 @@ using Microsoft.AspNetCore.Identity;
 
 namespace Api.Endpoints;
 
-public static class AdminEndpoints
+internal static class AdminEndpoints
 {
-    public static void MapAdminEndpoints(IEndpointRouteBuilder app)
+    internal static void MapAdminEndpoints(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/admin")
             .RequireAuthorization(RoleNames.Admin)

@@ -5,61 +5,61 @@ using ServiceScan.SourceGenerator;
 namespace Api.Endpoints;
 
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false)]
-public sealed class EndpointAttribute : Attribute;
+internal sealed class EndpointAttribute : Attribute;
 
 [Endpoint]
-public sealed class AuthEndpointRegistrar : IEndpointRegistrar
+internal sealed class AuthEndpointRegistrar : IEndpointRegistrar
 {
     public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>
         AuthEndpoints.MapAuthEndpoints(endpoints);
 }
 
 [Endpoint]
-public sealed class CatalogEndpointRegistrar : IEndpointRegistrar
+internal sealed class CatalogEndpointRegistrar : IEndpointRegistrar
 {
     public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>
         CatalogEndpoints.MapCatalogEndpoints(endpoints);
 }
 
 [Endpoint]
-public sealed class ForumEndpointRegistrar : IEndpointRegistrar
+internal sealed class ForumEndpointRegistrar : IEndpointRegistrar
 {
     public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>
         ForumEndpoints.MapForumEndpoints(endpoints);
 }
 
 [Endpoint]
-public sealed class AdminEndpointRegistrar : IEndpointRegistrar
+internal sealed class AdminEndpointRegistrar : IEndpointRegistrar
 {
     public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>
         AdminEndpoints.MapAdminEndpoints(endpoints);
 }
 
 [Endpoint]
-public sealed class ImageEndpointRegistrar : IEndpointRegistrar
+internal sealed class ImageEndpointRegistrar : IEndpointRegistrar
 {
     public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>
         ImageEndpoints.MapImageEndpoints(endpoints);
 }
 
 [Endpoint]
-public sealed class BrandingEndpointRegistrar : IEndpointRegistrar
+internal sealed class BrandingEndpointRegistrar : IEndpointRegistrar
 {
     public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>
         BrandingEndpoints.MapBrandingEndpoints(endpoints);
 }
 
 [Endpoint]
-public sealed class UserEndpointRegistrar : IEndpointRegistrar
+internal sealed class UserEndpointRegistrar : IEndpointRegistrar
 {
     public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>
         UserEndpoints.MapUserEndpoints(endpoints);
 }
 
-public static partial class EndpointExtensions
+internal static partial class EndpointExtensions
 {
     [ScanForTypes(
         AttributeFilter = typeof(EndpointAttribute),
         Handler = nameof(IEndpointRegistrar.MapEndpoints))]
-    public static partial void MapApplicationEndpoints(this IEndpointRouteBuilder endpoints);
+    internal static partial void MapApplicationEndpoints(this IEndpointRouteBuilder endpoints);
 }

@@ -17,16 +17,12 @@ public abstract class MigrationBase
 
     protected abstract IReadOnlyList<IBuiltQuery> BuildQueries();
 
-    internal IReadOnlyList<IBuiltQuery> Queries => BuildQueries();
-
-    public async Task UpAsync(CancellationToken cancellationToken)
-        => await Database.ExecuteInTransactionAsync(
-            async context =>
-            {
-                foreach (var query in BuildQueries())
-                {
-                    await context.ExecuteAsync(query, cancellationToken);
-                }
-            },
-            cancellationToken);
+    internal async Task ApplyAsync(
+        DatabaseContext context, CancellationToken cancellationToken)
+    {
+        foreach (var query in BuildQueries())
+        {
+            await context.ExecuteAsync(query, cancellationToken);
+        }
+    }
 }

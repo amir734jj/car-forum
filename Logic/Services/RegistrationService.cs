@@ -10,11 +10,12 @@ using SqlQueryBuilderAot.Enums;
 
 namespace Logic.Services;
 
-public sealed class RegistrationService(
+internal sealed class RegistrationService(
     DatabaseContext database,
     ILookupNormalizer normalizer,
     IPasswordHasher<ApplicationUser> passwordHasher,
-    RoleManager<ApplicationRole> roleManager) : IRegistrationService, IApplicationScoped
+    RoleManager<ApplicationRole> roleManager,
+    UserManager<ApplicationUser> userManager) : IRegistrationService, IApplicationScoped
 {
     public async Task<(ApplicationUser? User, string? Error)> RegisterAsync(
         RegisterRequest request, CancellationToken cancellationToken)
@@ -32,6 +33,16 @@ public sealed class RegistrationService(
             DisplayName = request.DisplayName.Trim(),
             CreatedAt = DateTimeOffset.UtcNow
         };
+
+        foreach (var validator in userManager.PasswordValidators)
+        {
+            var validation = await validator.ValidateAsync(userManager, user, request.Password);
+            if (!validation.Succeeded)
+            {
+                return (null, "Use at least 8 characters, including uppercase and lowercase letters and a number.");
+            }
+        }
+
         user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
 
         var roleInitializationError = await EnsureDefaultRolesAsync();

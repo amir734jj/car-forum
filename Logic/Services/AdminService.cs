@@ -9,7 +9,7 @@ using SqlQueryBuilderAot.Enums;
 
 namespace Logic.Services;
 
-public sealed class AdminService(
+internal sealed class AdminService(
     DatabaseContext database,
     IImageService images) : IAdminService, IApplicationScoped
 {
