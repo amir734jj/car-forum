@@ -25,7 +25,10 @@ else
             <HxCard CssClass="border-0 shadow-sm">
                 <BodyTemplate>
                     <HxCardTitle HtmlElement="h2" CssClass="h4">Global configuration</HxCardTitle>
-                    <HxInputText Label="Auto.dev API key" Type="InputType.Password"
+                    <HxInputText Label="CarImages API key" Type="InputType.Password"
+                                 @bind-Value="_config.CarImagesApiKey" />
+                    <HxInputText Label="Auto.dev API key (fallback)" Type="InputType.Password"
+                                 CssClass="mt-3"
                                  @bind-Value="_config.AutoDevApiKey" />
                     <HxButton CssClass="mt-3" Color="ThemeColor.Primary" Text="Save configuration"
                               OnClick="SaveConfigAsync" Enabled="!_saving" />

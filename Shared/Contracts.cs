@@ -112,6 +112,9 @@ public sealed record CreateCommentRequest
 public sealed class GlobalConfig
 {
     [StringLength(500)]
+    public string CarImagesApiKey { get; set; } = "";
+
+    [StringLength(500)]
     public string AutoDevApiKey { get; set; } = "";
 }
 

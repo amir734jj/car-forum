@@ -93,6 +93,21 @@ builder.Services.AddHttpClient("AutoDev", client =>
     client.Timeout = TimeSpan.FromSeconds(20);
 }).AddTypedClient<IAutoDevApi>((client, _) =>
     RestService.ForGenerated<IAutoDevApi>(client, VehiclePhotoJsonContext.Default));
+builder.Services.AddHttpClient("CarImages", client =>
+{
+    client.BaseAddress = new Uri("https://carimagesapi.com/");
+    client.Timeout = TimeSpan.FromSeconds(30);
+    var referer = builder.Configuration["COOLIFY_URL"]
+        ?? builder.Configuration["COOLIFY_FQDN"]
+        ?? "https://car-forum.hesamian.com";
+    if (!referer.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+        !referer.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+    {
+        referer = $"https://{referer}";
+    }
+    client.DefaultRequestHeaders.Referrer = new Uri(referer);
+}).AddTypedClient<ICarImagesApi>((client, _) =>
+    RestService.For<ICarImagesApi>(client));
 builder.Services.AddHttpClient("Gravatar", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(10);
