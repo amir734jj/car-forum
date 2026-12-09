@@ -20,6 +20,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.ResponseCompression;
 using System.Text;
 
 var builder = WebApplication.CreateSlimBuilder(args);
@@ -43,6 +44,12 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddMemoryCache();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+        ["application/wasm", "application/octet-stream"]);
+});
 builder.Services.AddSingleton<DiskContentCache>();
 builder.Services.AddSqlQueryPipeline();
 builder.Services.AddApplicationServices();
@@ -229,9 +236,21 @@ var staticFileOptions = new StaticFileOptions
             context.File.Name.Equals("app.css", StringComparison.OrdinalIgnoreCase))
         {
             context.Context.Response.Headers.CacheControl = "no-cache";
+            return;
+        }
+
+        var path = context.Context.Request.Path.Value ?? "";
+        if ((path.StartsWith("/_framework/", StringComparison.Ordinal) &&
+             !path.EndsWith("/blazor.webassembly.js", StringComparison.Ordinal)) ||
+            path.StartsWith("/css/app.", StringComparison.Ordinal) ||
+            path.StartsWith("/js/color-mode.", StringComparison.Ordinal) ||
+            path.StartsWith("/js/site-theme.", StringComparison.Ordinal))
+        {
+            context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
         }
     }
 };
+app.UseResponseCompression();
 app.UseStaticFiles(staticFileOptions);
 
 app.MapApplicationEndpoints();

@@ -13,7 +13,8 @@
                     <button type="button" class="forum-attachment-button"
                             aria-label="Open attached image"
                             @onclick="() => _selectedUrl = url">
-                        <img src="@url" alt="Attached image" class="forum-attachment" />
+                        <img src="@url" alt="Attached image" class="forum-attachment"
+                             loading="lazy" decoding="async" />
                     </button>
                     @if (OnRemove.HasDelegate)
                     {
@@ -36,7 +37,7 @@
         <button type="button" class="image-viewer-close btn btn-light"
                 aria-label="Close image viewer"
                 @onclick="() => _selectedUrl = null">Close</button>
-        <img src="@_selectedUrl" alt="Full-size attached image"
+        <img src="@_selectedUrl" alt="Full-size attached image" decoding="async"
              @onclick:stopPropagation="true" />
     </div>
 }

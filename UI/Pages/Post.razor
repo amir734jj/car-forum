@@ -48,7 +48,8 @@ else
                         <HxNavLink Href="@GetVehicleDiscussionsUrl(_details.Post)" CssClass="post-photo-link p-0">
                             <img class="post-photo"
                                  src="@Api.ResolveApiUrl(_details.Post.PhotoUrl)"
-                                 alt="@($"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}")" />
+                                 alt="@($"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}")"
+                                 decoding="async" />
                         </HxNavLink>
                     }
                     <div class="post-heading-content">

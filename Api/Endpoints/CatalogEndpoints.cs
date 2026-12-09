@@ -114,6 +114,7 @@ internal static class CatalogEndpoints
 
         app.MapGet("/api/car-photos", async Task<Results<
                 PushStreamHttpResult, NotFound>> (
+            HttpContext context,
             string make,
             string model,
             int year,
@@ -126,6 +127,7 @@ internal static class CatalogEndpoints
                 return TypedResults.NotFound();
             }
 
+            context.Response.Headers.CacheControl = "public, max-age=86400";
             return TypedResults.Stream(async output =>
             {
                 using (photo)

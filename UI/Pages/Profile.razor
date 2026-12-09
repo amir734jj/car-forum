@@ -31,7 +31,8 @@ else
         <HxAlert Color="ThemeColor.Success">@_message</HxAlert>
     }
     <section class="profile-header d-flex align-items-center gap-3 mb-4">
-        <img class="avatar" src="@Api.ResolveApiUrl(_profile.AvatarUrl)" alt="@_profile.DisplayName" />
+        <img class="avatar" src="@Api.ResolveApiUrl(_profile.AvatarUrl)" alt="@_profile.DisplayName"
+             decoding="async" />
         <div class="profile-header-content">
             <h1 class="h2 mb-1">@_profile.DisplayName</h1>
             <div class="text-body-secondary small">Member since @_profile.CreatedAt.LocalDateTime.ToString("MMMM d, yyyy")</div>
@@ -166,7 +167,8 @@ else
                                            CssClass="garage-car-link">
                                     <img class="post-photo"
                                          src="@Api.ResolveApiUrl(car.PhotoUrl)"
-                                         alt="@CarLabel(car.Make, car.Model, car.Year)" />
+                                         alt="@CarLabel(car.Make, car.Model, car.Year)"
+                                         loading="lazy" decoding="async" />
                                     <strong>@car.Year @car.Make @car.Model</strong>
                                 </HxNavLink>
                                 <div class="garage-card-body">

@@ -34,7 +34,8 @@ else
                     <div class="top-car-row">
                         <span class="top-car-rank">@rank</span>
                         <img class="top-car-photo" src="@Api.ResolveApiUrl(car.PhotoUrl)"
-                             alt="@($"{car.Year} {car.Make} {car.Model}")" />
+                             alt="@($"{car.Year} {car.Make} {car.Model}")"
+                             loading="lazy" decoding="async" />
                         <div class="flex-grow-1">
                             <HxNavLink Href="@GetVehicleDiscussionsUrl(car)"
                                        CssClass="h5 p-0">@car.Year @car.Make @car.Model</HxNavLink>

@@ -8,12 +8,15 @@
          Description="Browse vehicle discussions, research a car, and connect with other car enthusiasts."
          Path="/" />
 
-<section class="hero rounded-4 p-4 p-lg-5 mb-4">
-    <div class="col-lg-8">
-        <h1 class="display-5 fw-bold">Find a car. Start a conversation.</h1>
-        <p class="lead mb-0">Type a make and model, or add a year to search a specific model year.</p>
-    </div>
-</section>
+@if (State.CurrentUser is null)
+{
+    <section class="hero rounded-4 p-4 p-lg-5 mb-4">
+        <div class="col-lg-8">
+            <h1 class="display-5 fw-bold">Find a car. Start a conversation.</h1>
+            <p class="lead mb-0">Type a make and model, or add a year to search a specific model year.</p>
+        </div>
+    </section>
+}
 
 @if (!string.IsNullOrWhiteSpace(_error))
 {
@@ -23,7 +26,7 @@
 <HxCard CssClass="border shadow-sm mb-4">
     <BodyTemplate>
         <HxCardTitle HtmlElement="h2" CssClass="h4">Quick vehicle search</HxCardTitle>
-        <HxAutosuggest Placeholder="Honda Civic (uses 2026)"
+        <HxAutosuggest Placeholder="Honda Civic 2018"
                        TItem="CarSearchResponse" TValue="CarSearchResponse"
                        @bind-Value="_selectedCar" @bind-Value:after="SelectCarAsync"
                        DataProvider="SuggestCarsAsync" TextSelector="CarLabel"
@@ -115,7 +118,8 @@ else
                                 <HxNavLink Href="@GetVehicleDiscussionsUrl(post)" CssClass="post-photo-link p-0">
                                     <img class="post-photo"
                                          src="@Api.ResolveApiUrl(post.PhotoUrl)"
-                                         alt="@CarLabel(post.Make, post.Model, post.Year)" />
+                                         alt="@CarLabel(post.Make, post.Model, post.Year)"
+                                         loading="lazy" decoding="async" />
                                 </HxNavLink>
                             }
                             <div class="post-heading-content">
