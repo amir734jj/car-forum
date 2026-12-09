@@ -36,12 +36,20 @@ else
     }
 
     <article>
-        <HxCard CssClass="border-0 shadow-sm mb-4 overflow-hidden" BodyCssClass="p-4"
-                ImageSrc="@(string.IsNullOrWhiteSpace(_details.Post.PhotoUrl) ? null : Api.ResolveApiUrl(_details.Post.PhotoUrl))"
-                ImageCssClass="post-hero-photo" ImageAlt="@($"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}")">
+        <HxCard CssClass="border-0 shadow-sm mb-4 overflow-hidden" BodyCssClass="p-4">
             <BodyTemplate>
-                <HxBadge Color="ThemeColor.Primary">@_details.Post.Year @_details.Post.Make @_details.Post.Model</HxBadge>
-                <HxCardTitle HtmlElement="h1" CssClass="mt-3">@_details.Post.Title</HxCardTitle>
+                <div class="post-heading">
+                    @if (!string.IsNullOrWhiteSpace(_details.Post.PhotoUrl))
+                    {
+                        <img class="post-photo"
+                             src="@Api.ResolveApiUrl(_details.Post.PhotoUrl)"
+                             alt="@($"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}")" />
+                    }
+                    <div class="post-heading-content">
+                        <HxBadge Color="ThemeColor.Primary">@_details.Post.Year @_details.Post.Make @_details.Post.Model</HxBadge>
+                        <HxCardTitle HtmlElement="h1" CssClass="h3 mt-2 mb-0">@_details.Post.Title</HxCardTitle>
+                    </div>
+                </div>
                 <div class="text-body-secondary small mb-3">
                     <img class="avatar avatar-small me-1"
                          width="28" height="28"
@@ -51,20 +59,22 @@ else
                 </div>
                 <HxCardText CssClass="post-body">@_details.Post.Body</HxCardText>
                 <ImageGallery Images="@_details.Post.Images" />
-                <HxButton
-                    Text="@_details.Post.LikeCount.ToString()"
-                    Icon="@(_details.Post.IsLikedByCurrentUser ? BootstrapIcon.HandThumbsUpFill : BootstrapIcon.HandThumbsUp)"
-                    Color="@(_details.Post.IsLikedByCurrentUser ? ThemeColor.Primary : ThemeColor.Secondary)"
-                    Outline="@(!_details.Post.IsLikedByCurrentUser)"
-                    Size="ButtonSize.Small"
-                    OnClick="TogglePostLikeAsync"
-                    Enabled="@(!_likingPost && State.CurrentUser is not null && State.CurrentUser.Id != _details.Post.AuthorId)" />
-                @if (State.CurrentUser?.IsAdmin == true)
-                {
-                    <HxButton Text="Delete discussion" CssClass="mt-3" Color="ThemeColor.Danger"
-                              Outline="true" Size="ButtonSize.Small" OnClick="DeletePostAsync"
-                              Enabled="@(!_deleting && !_commenting)" />
-                }
+                <div class="post-actions">
+                    <HxButton
+                        Text="@_details.Post.LikeCount.ToString()"
+                        Icon="@(_details.Post.IsLikedByCurrentUser ? BootstrapIcon.HandThumbsUpFill : BootstrapIcon.HandThumbsUp)"
+                        Color="@(_details.Post.IsLikedByCurrentUser ? ThemeColor.Primary : ThemeColor.Secondary)"
+                        Outline="@(!_details.Post.IsLikedByCurrentUser)"
+                        Size="ButtonSize.Small"
+                        OnClick="TogglePostLikeAsync"
+                        Enabled="@(!_likingPost && State.CurrentUser is not null && State.CurrentUser.Id != _details.Post.AuthorId)" />
+                    @if (State.CurrentUser?.IsAdmin == true)
+                    {
+                        <HxButton Text="Delete discussion" Color="ThemeColor.Danger"
+                                  Outline="true" Size="ButtonSize.Small" OnClick="DeletePostAsync"
+                                  Enabled="@(!_deleting && !_commenting)" />
+                    }
+                </div>
             </BodyTemplate>
         </HxCard>
     </article>
@@ -85,21 +95,23 @@ else
                                      src="@Api.ResolveApiUrl(comment.AuthorAvatarUrl)" alt="" />
                                 <HxNavLink Href="@($"/users/{comment.AuthorId}")" CssClass="d-inline p-0">@comment.Author</HxNavLink> · @comment.CreatedAt.LocalDateTime
                             </span>
-                            <HxButton
-                                Text="@comment.LikeCount.ToString()"
-                                Icon="@(comment.IsLikedByCurrentUser ? BootstrapIcon.HandThumbsUpFill : BootstrapIcon.HandThumbsUp)"
-                                Color="@(comment.IsLikedByCurrentUser ? ThemeColor.Primary : ThemeColor.Secondary)"
-                                Outline="@(!comment.IsLikedByCurrentUser)"
-                                Size="ButtonSize.Small"
-                                OnClick="() => ToggleCommentLikeAsync(comment)"
-                                Enabled="@(!_likingComments.Contains(comment.Id) && State.CurrentUser is not null && State.CurrentUser.Id != comment.AuthorId)" />
-                            @if (State.CurrentUser?.IsAdmin == true)
-                            {
-                                <HxButton Text="Delete comment" Color="ThemeColor.Danger"
-                                          Outline="true" Size="ButtonSize.Small"
-                                          OnClick="() => DeleteCommentAsync(comment.Id)"
-                                          Enabled="@(!_deleting && !_commenting)" />
-                            }
+                            <div class="comment-actions">
+                                <HxButton
+                                    Text="@comment.LikeCount.ToString()"
+                                    Icon="@(comment.IsLikedByCurrentUser ? BootstrapIcon.HandThumbsUpFill : BootstrapIcon.HandThumbsUp)"
+                                    Color="@(comment.IsLikedByCurrentUser ? ThemeColor.Primary : ThemeColor.Secondary)"
+                                    Outline="@(!comment.IsLikedByCurrentUser)"
+                                    Size="ButtonSize.Small"
+                                    OnClick="() => ToggleCommentLikeAsync(comment)"
+                                    Enabled="@(!_likingComments.Contains(comment.Id) && State.CurrentUser is not null && State.CurrentUser.Id != comment.AuthorId)" />
+                                @if (State.CurrentUser?.IsAdmin == true)
+                                {
+                                    <HxButton Text="Delete comment" Color="ThemeColor.Danger"
+                                              Outline="true" Size="ButtonSize.Small"
+                                              OnClick="() => DeleteCommentAsync(comment.Id)"
+                                              Enabled="@(!_deleting && !_commenting)" />
+                                }
+                            </div>
                         </div>
                     </BodyTemplate>
                 </HxCard>

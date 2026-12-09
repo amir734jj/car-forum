@@ -130,6 +130,17 @@ a:focus-visible {
     flex-wrap: wrap;
 }
 
+.post-actions,
+.comment-actions {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.comment-actions {
+    flex: 0 0 auto;
+}
+
 @media (max-width: 575.98px) {
     main.container {
         padding-top: 1.25rem !important;
@@ -215,8 +226,8 @@ a:focus-visible {
 
 img.post-photo {
     flex: 0 0 auto;
-    width: 144px;
-    height: 88px;
+    width: 120px;
+    height: 72px;
     border-radius: .5rem;
     object-fit: cover;
 }
@@ -227,8 +238,8 @@ img.post-photo {
     }
 
     img.post-photo {
-        width: 104px;
-        height: 72px;
+        width: 88px;
+        height: 60px;
     }
 }
 
