@@ -107,7 +107,7 @@ builder.Services.AddHttpClient("CarImages", client =>
     }
     client.DefaultRequestHeaders.Referrer = new Uri(referer);
 }).AddTypedClient<ICarImagesApi>((client, _) =>
-    RestService.For<ICarImagesApi>(client));
+    RestService.ForGenerated<ICarImagesApi>(client, VehiclePhotoJsonContext.Default));
 builder.Services.AddHttpClient("Gravatar", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(10);
