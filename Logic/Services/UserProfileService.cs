@@ -93,6 +93,35 @@ public sealed class UserProfileService(
             SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
     }
 
+    public async Task<IReadOnlyList<TopGarageCarResponse>> GetTopGarageCarsAsync(
+        CancellationToken cancellationToken)
+    {
+        var query = database.Build(builder => builder.CreateSelect<GarageCarRow>()
+            .Select(car => car.Make, car => car.Model, car => car.Year,
+                car => car.UserId, car => car.PhotoUrl));
+        var cars = await database.Query(query, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) =>
+                connection.QueryAsync<GarageCarRow>(sql, parameters, transaction));
+
+        return cars
+            .GroupBy(car => (car.Make, car.Model, car.Year))
+            .Select(group => new TopGarageCarResponse(
+                group.Key.Make,
+                group.Key.Model,
+                group.Key.Year,
+                group.Select(car => car.PhotoUrl)
+                    .FirstOrDefault(url => !string.IsNullOrWhiteSpace(url))
+                    ?? $"/api/car-photos?make={Uri.EscapeDataString(group.Key.Make)}" +
+                       $"&model={Uri.EscapeDataString(group.Key.Model)}&year={group.Key.Year}",
+                group.Select(car => car.UserId).Distinct().Count()))
+            .OrderByDescending(car => car.OwnerCount)
+            .ThenBy(car => car.Make)
+            .ThenBy(car => car.Model)
+            .ThenByDescending(car => car.Year)
+            .Take(50)
+            .ToArray();
+    }
+
     public async Task<GarageCarResponse?> AddGarageCarAsync(
         Guid userId, AddGarageCarRequest request, CancellationToken cancellationToken)
     {

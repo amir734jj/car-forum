@@ -34,7 +34,7 @@ else
         <img class="avatar" src="@Api.ResolveApiUrl(_profile.AvatarUrl)" alt="@_profile.DisplayName" />
         <div class="profile-header-content">
             <h1 class="h2 mb-1">@_profile.DisplayName</h1>
-            <div class="text-body-secondary small">Member since @_profile.CreatedAt.LocalDateTime</div>
+            <div class="text-body-secondary small">Member since @_profile.CreatedAt.LocalDateTime.ToString("MMMM d, yyyy")</div>
             @if (!string.IsNullOrWhiteSpace(_profile.Bio))
             {
                 <p class="profile-bio mb-0 mt-2">@_profile.Bio</p>
@@ -46,7 +46,7 @@ else
     {
         <div class="row g-4 mb-4">
             <div class="col-lg-7">
-                <HxCard CssClass="border-0 shadow-sm h-100">
+                <HxCard CssClass="border shadow-sm h-100">
                     <BodyTemplate>
                         <HxCardTitle HtmlElement="h2" CssClass="h4">About you</HxCardTitle>
                         <EditForm Model="_profileEditor" OnValidSubmit="SaveProfileAsync">
@@ -67,7 +67,7 @@ else
                 </HxCard>
             </div>
             <div class="col-lg-5">
-                <HxCard CssClass="border-0 shadow-sm h-100">
+                <HxCard CssClass="border shadow-sm h-100">
                     <BodyTemplate>
                         <HxCardTitle HtmlElement="h2" CssClass="h4">Your profile picture</HxCardTitle>
                         <HxInputFile Label="Profile picture"

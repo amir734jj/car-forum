@@ -66,6 +66,9 @@ public sealed class ForumApiClient(
         string? make = null, string? model = null, int? year = null) =>
         api.GetPostsAsync(make, model, year);
 
+    public Task<TopGarageCarResponse[]> GetTopGarageCarsAsync() =>
+        api.GetTopGarageCarsAsync();
+
     public async Task<PostDetailsResponse?> GetPostAsync(Guid id)
     {
         using var response = await api.GetPostAsync(id);

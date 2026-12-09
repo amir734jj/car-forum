@@ -14,6 +14,7 @@
             <div class="navbar-actions d-flex gap-3 align-items-lg-center ms-lg-auto py-2 py-lg-0">
                 <HxNav CssClass="primary-nav gap-3 align-items-lg-center">
                     <HxNavLink Href="/" Match="NavLinkMatch.All">Browse</HxNavLink>
+                    <HxNavLink Href="/top-cars">Top cars</HxNavLink>
                     @if (State.Loaded && State.CurrentUser?.IsAdmin == true)
                     {
                         <HxNavLink Href="/admin">Admin</HxNavLink>

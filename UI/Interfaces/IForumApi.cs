@@ -44,6 +44,10 @@ public interface IForumApi
         [AliasAs("year")] int? year = null,
         CancellationToken cancellationToken = default);
 
+    [Get("/api/users/garage/top")]
+    Task<TopGarageCarResponse[]> GetTopGarageCarsAsync(
+        CancellationToken cancellationToken = default);
+
     [Get("/api/posts/{id}")]
     Task<ApiResponse<PostDetailsResponse>> GetPostAsync(
         Guid id, CancellationToken cancellationToken = default);

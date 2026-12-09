@@ -26,7 +26,7 @@ else
 
     <div class="row g-4">
         <div class="col-lg-5">
-            <HxCard CssClass="border-0 shadow-sm">
+            <HxCard CssClass="border shadow-sm">
                 <BodyTemplate>
                     <HxCardTitle HtmlElement="h2" CssClass="h4">Global configuration</HxCardTitle>
                     <label class="form-label" for="car-images-api-key">CarImages API key</label>
@@ -66,7 +66,7 @@ else
             </HxCard>
         </div>
         <div class="col-lg-7">
-            <HxCard CssClass="border-0 shadow-sm">
+            <HxCard CssClass="border shadow-sm">
                 <BodyTemplate>
                     <HxCardTitle HtmlElement="h2" CssClass="h4">Users</HxCardTitle>
                     <HxGrid @key="_users" TItem="AdminUserResponse" DataProvider="GetUsersAsync"

@@ -1,0 +1,76 @@
+@page "/top-cars"
+@inject ForumApiClient Api
+
+<PageTitle>Top garage cars | Car Forum</PageTitle>
+<SeoHead Title="Top garage cars | Car Forum"
+         Description="See the cars most popular among Car Forum members' garages." />
+
+<h1>Top cars in garages</h1>
+<p class="text-body-secondary">Ranked by the number of members with this vehicle.</p>
+
+@if (_loading)
+{
+    <div class="text-center py-5"><HxSpinner Color="ThemeColor.Primary" /></div>
+}
+else if (!string.IsNullOrWhiteSpace(_error))
+{
+    <HxAlert Color="ThemeColor.Danger">@_error</HxAlert>
+}
+else if (_cars.Length == 0)
+{
+    <div class="empty-state text-center py-5 rounded-3">
+        <p class="lead mb-0">No garage cars have been added yet.</p>
+    </div>
+}
+else
+{
+    <div class="vstack gap-3">
+        @for (var index = 0; index < _cars.Length; index++)
+        {
+            var car = _cars[index];
+            var rank = index + 1;
+            <HxCard CssClass="shadow-sm">
+                <BodyTemplate>
+                    <div class="top-car-row">
+                        <span class="top-car-rank">@rank</span>
+                        <img class="top-car-photo" src="@Api.ResolveApiUrl(car.PhotoUrl)"
+                             alt="@($"{car.Year} {car.Make} {car.Model}")" />
+                        <div class="flex-grow-1">
+                            <HxNavLink Href="@GetVehicleDiscussionsUrl(car)"
+                                       CssClass="h5 p-0">@car.Year @car.Make @car.Model</HxNavLink>
+                        </div>
+                        <HxBadge Color="ThemeColor.Primary">
+                            @car.OwnerCount owner@(car.OwnerCount == 1 ? "" : "s")
+                        </HxBadge>
+                    </div>
+                </BodyTemplate>
+            </HxCard>
+        }
+    </div>
+}
+
+@code {
+    private TopGarageCarResponse[] _cars = [];
+    private string? _error;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _cars = await Api.GetTopGarageCarsAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string GetVehicleDiscussionsUrl(TopGarageCarResponse car) =>
+        $"/?make={Uri.EscapeDataString(car.Make)}" +
+        $"&model={Uri.EscapeDataString(car.Model)}&year={car.Year}";
+}

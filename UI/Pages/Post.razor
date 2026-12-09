@@ -40,7 +40,7 @@ else
     }
 
     <article>
-        <HxCard CssClass="border-0 shadow-sm mb-4 overflow-hidden" BodyCssClass="p-4">
+        <HxCard CssClass="border shadow-sm mb-4 overflow-hidden" BodyCssClass="p-4">
             <BodyTemplate>
                 <div class="post-heading">
                     @if (!string.IsNullOrWhiteSpace(_details.Post.PhotoUrl))
@@ -90,7 +90,7 @@ else
         <div class="vstack gap-3 mb-4">
             @foreach (var comment in _details.Comments)
             {
-                <HxCard CssClass="border-0 shadow-sm">
+                <HxCard CssClass="border shadow-sm">
                     <BodyTemplate>
                         <HxCardText CssClass="mb-2">@comment.Body</HxCardText>
                         <ImageGallery Images="@comment.Images" />

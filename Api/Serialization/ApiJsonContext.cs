@@ -29,6 +29,7 @@ namespace Api.Serialization;
 [JsonSerializable(typeof(IReadOnlyList<ProfileCommentResponse>))]
 [JsonSerializable(typeof(GarageCarResponse))]
 [JsonSerializable(typeof(IReadOnlyList<GarageCarResponse>))]
+[JsonSerializable(typeof(TopGarageCarResponse[]))]
 [JsonSerializable(typeof(AddGarageCarRequest))]
 [JsonSerializable(typeof(UpdateProfileRequest))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;

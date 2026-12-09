@@ -14,6 +14,12 @@ public static class UserEndpoints
     {
         var group = app.MapGroup("/api/users").WithTags("Users");
 
+        group.MapGet("/garage/top", (
+            IUserProfileService profiles, CancellationToken cancellationToken) =>
+            profiles.GetTopGarageCarsAsync(cancellationToken))
+            .AllowAnonymous()
+            .WithSummary("Get the most popular cars in member garages");
+
         group.MapGet("/{id:guid}", async Task<Results<Ok<UserProfileResponse>, NotFound>> (
             Guid id,
             HttpContext context,

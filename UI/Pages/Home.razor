@@ -19,7 +19,7 @@
     <HxAlert Color="ThemeColor.Danger">@_error</HxAlert>
 }
 
-<HxCard CssClass="border-0 shadow-sm mb-4">
+<HxCard CssClass="border shadow-sm mb-4">
     <BodyTemplate>
         <HxCardTitle HtmlElement="h2" CssClass="h4">Quick vehicle search</HxCardTitle>
         <HxAutosuggest Placeholder="Honda Civic (uses 2026)"
@@ -36,7 +36,7 @@
 {
     <div class="row g-4 mb-4">
         <div class="col-lg-5">
-            <HxCard CssClass="border-0 shadow-sm overflow-hidden"
+            <HxCard CssClass="border shadow-sm overflow-hidden"
                     ImageSrc="@Api.ResolveApiUrl(VehiclePhotoUrl(_selectedCar))" ImageCssClass="selected-car-photo"
                     ImageAlt="@CarLabel(_selectedCar, true)">
                 <BodyTemplate>
@@ -106,7 +106,7 @@ else
         @foreach (var post in _posts)
         {
             <article>
-                <HxCard CssClass="border-0 shadow-sm overflow-hidden">
+                <HxCard CssClass="border shadow-sm overflow-hidden">
                     <BodyTemplate>
                         <div class="post-heading">
                             @if (!string.IsNullOrWhiteSpace(post.PhotoUrl))
