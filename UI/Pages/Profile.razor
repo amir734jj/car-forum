@@ -1,4 +1,5 @@
 @page "/users/{Id:guid}"
+@using System.ComponentModel.DataAnnotations
 @inject ForumApiClient Api
 @inject ForumAppState State
 
@@ -30,11 +31,35 @@ else
         <div>
             <h1 class="h2 mb-1">@_profile.DisplayName</h1>
             <div class="text-body-secondary small">Member since @_profile.CreatedAt.LocalDateTime</div>
+            @if (!string.IsNullOrWhiteSpace(_profile.Bio))
+            {
+                <p class="profile-bio mb-0 mt-2">@_profile.Bio</p>
+            }
         </div>
     </section>
 
     @if (IsOwner)
     {
+        <HxCard CssClass="border-0 shadow-sm mb-4">
+            <BodyTemplate>
+                <HxCardTitle HtmlElement="h2" CssClass="h4">About you</HxCardTitle>
+                <EditForm Model="_profileEditor" OnValidSubmit="SaveProfileAsync">
+                    <DataAnnotationsValidator />
+                    <HxInputText Label="Display name" CssClass="mb-3"
+                                 @bind-Value="_profileEditor.DisplayName" />
+                    <HxInputTextArea Label="Bio" rows="4"
+                                     @bind-Value="_profileEditor.Bio" />
+                    <div class="small text-body-secondary mt-1">
+                        @_profileEditor.Bio.Length / 500 characters
+                    </div>
+                    <ValidationSummary />
+                    <HxSubmit CssClass="mt-3" Color="ThemeColor.Primary"
+                              Text="@(_savingProfile ? "Saving…" : "Save profile")"
+                              Spinner="_savingProfile" Enabled="!_savingProfile" />
+                </EditForm>
+            </BodyTemplate>
+        </HxCard>
+
         <HxCard CssClass="border-0 shadow-sm mb-4">
             <BodyTemplate>
                 <HxCardTitle HtmlElement="h2" CssClass="h4">Your profile picture</HxCardTitle>
@@ -126,7 +151,9 @@ else
                 <div class="vstack gap-3">
                     @foreach (var car in _profile.Garage)
                     {
-                        <HxCard ImageSrc="@Api.ResolveApiUrl(car.PhotoUrl)" ImageCssClass="post-photo"
+                        <HxCard ImageSrc="@Api.ResolveApiUrl(car.PhotoUrl)"
+                                ImageWidth="640" ImageHeight="220"
+                                ImageCssClass="post-photo"
                                 ImageAlt="@CarLabel(car.Make, car.Model, car.Year)">
                             <BodyTemplate>
                                 <div class="garage-card-body">
@@ -135,6 +162,7 @@ else
                                     {
                                         <div class="garage-card-controls">
                                             <HxInputFile Label="Custom photo"
+                                                         CssClass="garage-photo-input"
                                                          Accept="@ImageUploadLimits.AcceptedTypes"
                                                          MaxFileSize="@ImageUploadLimits.MaxFileBytes"
                                                          Enabled="@(_uploadingCarId != car.Id)"
@@ -153,8 +181,10 @@ else
                                                               Outline="true" Size="ButtonSize.Small"
                                                               OnClick="() => DeleteGaragePhotoAsync(car.Id)" />
                                                 }
-                                                <HxButton Text="Remove car" Color="ThemeColor.Danger" Outline="true"
-                                                          Size="ButtonSize.Small" OnClick="() => DeleteGarageCarAsync(car.Id)" />
+                                                <HxButton Text="Remove car" Icon="BootstrapIcon.Trash"
+                                                          Color="ThemeColor.Danger" Outline="true"
+                                                          Size="ButtonSize.Small"
+                                                          OnClick="() => DeleteGarageCarAsync(car.Id)" />
                                             </div>
                                         </div>
                                     }
@@ -174,10 +204,12 @@ else
     private CarSearchResponse? _garageSelection;
     private bool _loading = true;
     private bool _saving;
+    private bool _savingProfile;
     private bool _uploadingAvatar;
     private Guid? _uploadingCarId;
     private string? _error;
     private string? _message;
+    private ProfileEditor _profileEditor = new();
 
     private bool IsOwner => State.CurrentUser?.Id == Id;
 
@@ -187,6 +219,14 @@ else
         try
         {
             _profile = await Api.GetUserProfileAsync(Id);
+            if (_profile is not null && IsOwner)
+            {
+                _profileEditor = new()
+                {
+                    DisplayName = _profile.DisplayName,
+                    Bio = _profile.Bio
+                };
+            }
         }
         catch (Exception ex)
         {
@@ -323,5 +363,38 @@ else
         {
             _uploadingAvatar = false;
         }
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        _savingProfile = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            _profile = await Api.UpdateProfileAsync(new UpdateProfileRequest
+            {
+                DisplayName = _profileEditor.DisplayName,
+                Bio = _profileEditor.Bio
+            });
+            _message = "Profile updated.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _savingProfile = false;
+        }
+    }
+
+    private sealed class ProfileEditor
+    {
+        [Required, StringLength(100, MinimumLength = 2)]
+        public string DisplayName { get; set; } = "";
+
+        [StringLength(500)]
+        public string Bio { get; set; } = "";
     }
 }

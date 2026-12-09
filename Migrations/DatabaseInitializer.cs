@@ -80,6 +80,7 @@ public sealed class InitialSchemaMigration(
                 .Column(row => row.SecurityStamp, ColumnType.Text)
                 .Column(row => row.ConcurrencyStamp, ColumnType.Text)
                 .Column(row => row.DisplayName, ColumnType.Text, nullable: false, length: 100)
+                .Column(row => row.Bio, ColumnType.Text, length: 500)
                 .Column(row => row.AvatarObjectKey, ColumnType.Text, length: 200)
                 .Column(row => row.CreatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
                 .PrimaryKey(row => row.Id)

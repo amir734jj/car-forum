@@ -1,7 +1,9 @@
 using Models;
+using Models.Entities;
 using Logic.Services;
 using Shared;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Identity;
 
 namespace Api.Endpoints;
 
@@ -56,14 +58,26 @@ public static class AdminEndpoints
             .WithSummary("List users and roles");
 
         group.MapPut("/users/{id:guid}/role", async Task<Results<
-                NoContent, NotFound>> (
+                NoContent, BadRequest<string>, NotFound, UnauthorizedHttpResult>> (
             Guid id,
             UpdateUserRoleRequest request,
+            HttpContext context,
+            UserManager<ApplicationUser> users,
             IAdminService adminService,
             CancellationToken cancellationToken) =>
         {
+            var actor = await users.GetUserAsync(context.User);
+            if (actor is null)
+            {
+                return TypedResults.Unauthorized();
+            }
+            if (actor.Id == id)
+            {
+                return TypedResults.BadRequest("You cannot change your own role.");
+            }
+
             var updated = await adminService.UpdateRoleAsync(
-                id, request.IsAdmin, cancellationToken);
+                actor.Id, id, request.IsAdmin, cancellationToken);
             return updated ? TypedResults.NoContent() : TypedResults.NotFound();
         }).WithSummary("Promote or demote a user");
     }

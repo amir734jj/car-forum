@@ -90,6 +90,11 @@ public interface IForumApi
     Task<ApiResponse<UserProfileResponse>> GetUserProfileAsync(
         Guid id, CancellationToken cancellationToken = default);
 
+    [Put("/api/users/me/profile")]
+    Task<ApiResponse<UserProfileResponse>> UpdateProfileAsync(
+        [Body] UpdateProfileRequest request,
+        CancellationToken cancellationToken = default);
+
     [Post("/api/users/me/garage")]
     Task<GarageCarResponse> AddGarageCarAsync(
         [Body] AddGarageCarRequest request,

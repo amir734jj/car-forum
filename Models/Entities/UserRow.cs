@@ -36,6 +36,9 @@ public sealed class UserRow : IEntity
     [Dapper.UseColumnAttribute, Column("display_name")]
     public string DisplayName { get; set; } = "";
 
+    [Dapper.UseColumnAttribute, Column("bio")]
+    public string? Bio { get; set; }
+
     [Dapper.UseColumnAttribute, Column("avatar_object_key")]
     public string? AvatarObjectKey { get; set; }
 
@@ -54,6 +57,7 @@ public sealed class UserRow : IEntity
         SecurityStamp = SecurityStamp,
         ConcurrencyStamp = ConcurrencyStamp,
         DisplayName = DisplayName,
+        Bio = Bio,
         AvatarObjectKey = AvatarObjectKey,
         CreatedAt = CreatedAt
     };

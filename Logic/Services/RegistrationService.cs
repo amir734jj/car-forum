@@ -70,6 +70,7 @@ public sealed class RegistrationService(
                             .Value(row => row.SecurityStamp, user.SecurityStamp)
                             .Value(row => row.ConcurrencyStamp, user.ConcurrencyStamp)
                             .Value(row => row.DisplayName, user.DisplayName)
+                            .Value(row => row.Bio, null)
                             .Value(row => row.AvatarObjectKey, null)
                             .Value(row => row.CreatedAt, user.CreatedAt));
                     await context.ExecuteAsync(insertUser, cancellationToken);

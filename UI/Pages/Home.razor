@@ -105,6 +105,7 @@ else
             <article>
                 <HxCard CssClass="border-0 shadow-sm overflow-hidden"
                         ImageSrc="@(string.IsNullOrWhiteSpace(post.PhotoUrl) ? null : Api.ResolveApiUrl(post.PhotoUrl))"
+                        ImageWidth="640" ImageHeight="220"
                         ImageCssClass="post-photo" ImageAlt="@CarLabel(post.Make, post.Model, post.Year)">
                     <BodyTemplate>
                         <div class="small text-primary-emphasis fw-semibold">@post.Year @post.Make @post.Model</div>

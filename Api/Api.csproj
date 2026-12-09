@@ -27,6 +27,7 @@
   <ItemGroup>
     <TrimmerRootAssembly Include="AWSSDK.Core" />
     <TrimmerRootAssembly Include="AWSSDK.S3" />
+    <TrimmerRootAssembly Include="System.IO.Hashing" />
   </ItemGroup>
 
   <ItemGroup>

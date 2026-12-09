@@ -124,6 +124,14 @@ public sealed class ForumApiClient(
     public Task<GarageCarResponse> AddGarageCarAsync(AddGarageCarRequest request) =>
         api.AddGarageCarAsync(request);
 
+    public async Task<UserProfileResponse> UpdateProfileAsync(
+        UpdateProfileRequest request, CancellationToken cancellationToken = default)
+    {
+        using var response = await api.UpdateProfileAsync(request, cancellationToken);
+        await response.EnsureSuccessfulAsync();
+        return response.Content!;
+    }
+
     public async Task DeleteGarageCarAsync(Guid carId)
     {
         using var response = await api.DeleteGarageCarAsync(carId);

@@ -5,6 +5,8 @@ namespace Logic.Interfaces;
 public interface IUserProfileService
 {
     Task<UserProfileResponse?> GetAsync(Guid userId, CancellationToken cancellationToken);
+    Task<UserProfileResponse?> UpdateAsync(
+        Guid userId, UpdateProfileRequest request, CancellationToken cancellationToken);
     Task<string?> GetGravatarHashAsync(Guid userId, CancellationToken cancellationToken);
     Task<GarageCarResponse?> AddGarageCarAsync(
         Guid userId, AddGarageCarRequest request, CancellationToken cancellationToken);

@@ -158,7 +158,8 @@ var staticFileOptions = new StaticFileOptions
     ContentTypeProvider = contentTypes,
     OnPrepareResponse = context =>
     {
-        if (context.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+        if (context.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ||
+            context.File.Name.Equals("app.css", StringComparison.OrdinalIgnoreCase))
         {
             context.Context.Response.Headers.CacheControl = "no-cache";
         }

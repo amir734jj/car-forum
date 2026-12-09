@@ -127,11 +127,22 @@ public sealed record UpdateUserRoleRequest
 public sealed record UserProfileResponse(
     Guid Id,
     string DisplayName,
+    string Bio,
     string AvatarUrl,
     DateTimeOffset CreatedAt,
     IReadOnlyList<PostResponse> Posts,
     IReadOnlyList<ProfileCommentResponse> Comments,
     IReadOnlyList<GarageCarResponse> Garage);
+
+/// <summary>Profile details editable by the current user.</summary>
+public sealed record UpdateProfileRequest
+{
+    [Required, StringLength(100, MinimumLength = 2)]
+    public required string DisplayName { get; init; }
+
+    [StringLength(500)]
+    public string Bio { get; init; } = "";
+}
 
 /// <summary>A comment shown on a user's profile with its discussion link.</summary>
 public sealed record ProfileCommentResponse(

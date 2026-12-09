@@ -45,10 +45,17 @@ else
                             <HxGridColumn HeaderText="Role" ItemTextSelector="@(user => user.IsAdmin ? "Admin" : "User")" />
                             <HxGridColumn ItemCssClass="text-end">
                                 <ItemTemplate Context="user">
-                                    <HxButton Text="@(user.IsAdmin ? "Demote" : "Promote")"
-                                              Outline="true" Color="ThemeColor.Secondary"
-                                              Size="ButtonSize.Small"
-                                              OnClick="() => ToggleRoleAsync(user)" />
+                                    @if (user.Id == State.CurrentUser?.Id)
+                                    {
+                                        <HxBadge Color="ThemeColor.Secondary">Current user</HxBadge>
+                                    }
+                                    else
+                                    {
+                                        <HxButton Text="@(user.IsAdmin ? "Demote" : "Promote")"
+                                                  Outline="true" Color="ThemeColor.Secondary"
+                                                  Size="ButtonSize.Small"
+                                                  OnClick="() => ToggleRoleAsync(user)" />
+                                    }
                                 </ItemTemplate>
                             </HxGridColumn>
                         </Columns>
@@ -121,6 +128,13 @@ else
 
     private async Task ToggleRoleAsync(AdminUserResponse user)
     {
+        if (user.Id == State.CurrentUser?.Id)
+        {
+            _message = "You cannot change your own role.";
+            _success = false;
+            return;
+        }
+
         try
         {
             await Api.UpdateUserRoleAsync(user.Id, !user.IsAdmin);

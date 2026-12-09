@@ -21,7 +21,7 @@ public sealed class UserProfileService(
         Guid userId, CancellationToken cancellationToken)
     {
         var userQuery = pipeline.Build(builder => builder.CreateSelect<UserRow>()
-            .Select(row => row.Id, row => row.DisplayName, row => row.CreatedAt)
+            .Select(row => row.Id, row => row.DisplayName, row => row.Bio, row => row.CreatedAt)
             .Where(row => row.Id, WhereOperator.Equal, userId));
         var user = await database.ExecuteAsync(userQuery,
             (connection, transaction) => connection.QuerySingleOrDefaultAsync<UserRow>(
@@ -66,7 +66,24 @@ public sealed class UserProfileService(
                 garageQuery.Sql, garageQuery.ToDapperParameters(cancellationToken), transaction),
             cancellationToken)).Select(MapGarage).ToArray();
 
-        return new(user.Id, user.DisplayName, AvatarUrl(user.Id), user.CreatedAt, posts, activity, garage);
+        return new(
+            user.Id, user.DisplayName, user.Bio ?? "", AvatarUrl(user.Id),
+            user.CreatedAt, posts, activity, garage);
+    }
+
+    public async Task<UserProfileResponse?> UpdateAsync(
+        Guid userId, UpdateProfileRequest request, CancellationToken cancellationToken)
+    {
+        var query = pipeline.Build(builder => builder.CreateUpdate<UserRow>()
+            .Set(row => row.DisplayName, request.DisplayName.Trim())
+            .Set(row => row.Bio, request.Bio.Trim())
+            .Where(row => row.Id, WhereOperator.Equal, userId));
+        if (await database.ExecuteAsync(query, cancellationToken) == 0)
+        {
+            return null;
+        }
+
+        return await GetAsync(userId, cancellationToken);
     }
 
     public async Task<string?> GetGravatarHashAsync(

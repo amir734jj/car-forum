@@ -23,6 +23,24 @@ public static class UserEndpoints
             return profile is null ? TypedResults.NotFound() : TypedResults.Ok(profile);
         }).AllowAnonymous().WithSummary("Get a user's profile, activity, and garage");
 
+        group.MapPut("/me/profile", async Task<Results<
+                Ok<UserProfileResponse>, NotFound, UnauthorizedHttpResult>> (
+            UpdateProfileRequest request,
+            HttpContext context,
+            UserManager<ApplicationUser> users,
+            IUserProfileService profiles,
+            CancellationToken cancellationToken) =>
+        {
+            var user = await users.GetUserAsync(context.User);
+            if (user is null)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            var profile = await profiles.UpdateAsync(user.Id, request, cancellationToken);
+            return profile is null ? TypedResults.NotFound() : TypedResults.Ok(profile);
+        }).RequireAuthorization().WithSummary("Update the current user's profile");
+
         group.MapGet("/{id:guid}/avatar", async Task<
                 Results<PushStreamHttpResult, FileContentHttpResult,
                     StatusCodeHttpResult, NotFound, ProblemHttpResult>> (

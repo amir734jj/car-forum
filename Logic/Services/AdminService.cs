@@ -58,8 +58,13 @@ public sealed class AdminService(
     }
 
     public async Task<bool> UpdateRoleAsync(
-        Guid userId, bool isAdmin, CancellationToken cancellationToken)
+        Guid actorId, Guid userId, bool isAdmin, CancellationToken cancellationToken)
     {
+        if (actorId == userId)
+        {
+            throw new InvalidOperationException("Administrators cannot change their own role.");
+        }
+
         return await database.ExecuteInTransactionAsync(
             async context =>
             {

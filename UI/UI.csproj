@@ -10,8 +10,6 @@
   <ItemGroup>
     <StaticWebAssetFingerprintPattern Include="AppJavaScript" Pattern="*.js"
                                       Expression="#[.{fingerprint}]!" />
-    <StaticWebAssetFingerprintPattern Include="AppStylesheets" Pattern="*.css"
-                                      Expression="#[.{fingerprint}]!" />
   </ItemGroup>
 
   <ItemGroup>
@@ -25,6 +23,20 @@
     <PackageReference Include="Refit" Version="18.1.0" />
     <PackageReference Include="Refit.HttpClientFactory" Version="18.1.0" />
   </ItemGroup>
+
+  <Target Name="FingerprintAppStylesheet" AfterTargets="Publish">
+    <GetFileHash Files="$(PublishDir)wwwroot\css\app.css" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_AppCssHash" />
+    </GetFileHash>
+    <PropertyGroup>
+      <_AppCssFingerprint>$([System.String]::Copy('%(_AppCssHash.FileHash)').Substring(0, 12).ToLowerInvariant())</_AppCssFingerprint>
+    </PropertyGroup>
+    <Copy SourceFiles="$(PublishDir)wwwroot\css\app.css"
+          DestinationFiles="$(PublishDir)wwwroot\css\app.$(_AppCssFingerprint).css" />
+    <WriteLinesToFile File="$(PublishDir)wwwroot\index.html"
+                      Lines="$([System.IO.File]::ReadAllText('$(PublishDir)wwwroot\index.html').Replace('app.__CONTENT_HASH__.css', 'app.$(_AppCssFingerprint).css'))"
+                      Overwrite="true" />
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="..\Shared\Shared.csproj" />
