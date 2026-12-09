@@ -8,6 +8,9 @@ using Models.Entities;
 
 namespace Api.Endpoints;
 
+/// <summary>Describes a registration conflict.</summary>
+public sealed record RegistrationErrorResponse(string? Error);
+
 public static class AuthEndpoints
 {
     public static void MapAuthEndpoints(IEndpointRouteBuilder app)
@@ -15,7 +18,7 @@ public static class AuthEndpoints
         var group = app.MapGroup("/api/auth").WithTags("Authentication");
 
         group.MapPost("/register", async Task<Results<
-                Created<AuthResponse>, Conflict<object>>> (
+                Created<AuthResponse>, Conflict<RegistrationErrorResponse>>> (
             RegisterRequest request,
             IRegistrationService registration,
             IJwtTokenService tokens,
@@ -25,7 +28,7 @@ public static class AuthEndpoints
             var (user, error) = await registration.RegisterAsync(request, cancellationToken);
             if (user is null)
             {
-                return TypedResults.Conflict<object>(new { error });
+                return TypedResults.Conflict(new RegistrationErrorResponse(error));
             }
 
             return TypedResults.Created(

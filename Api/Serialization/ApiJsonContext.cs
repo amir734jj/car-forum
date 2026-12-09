@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Api.Endpoints;
 using Shared;
 
 namespace Api.Serialization;
@@ -10,9 +11,12 @@ namespace Api.Serialization;
 [JsonSerializable(typeof(UserResponse))]
 [JsonSerializable(typeof(AuthResponse))]
 [JsonSerializable(typeof(PostResponse[]))]
+[JsonSerializable(typeof(IReadOnlyList<PostResponse>))]
 [JsonSerializable(typeof(PostDetailsResponse))]
 [JsonSerializable(typeof(GlobalConfig))]
 [JsonSerializable(typeof(AdminUserResponse[]))]
+[JsonSerializable(typeof(IReadOnlyList<AdminUserResponse>))]
+[JsonSerializable(typeof(RegistrationErrorResponse))]
 [JsonSerializable(typeof(RegisterRequest))]
 [JsonSerializable(typeof(LoginRequest))]
 [JsonSerializable(typeof(CreatePostRequest))]

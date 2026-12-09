@@ -30,8 +30,16 @@
                         <label class="form-label">Password</label>
                         <InputText type="password" class="form-control" @bind-Value="_form.Password" />
                     </div>
+                    @if (_registering)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label" for="confirm-password">Confirm password</label>
+                            <InputText id="confirm-password" type="password" class="form-control"
+                                       @bind-Value="_form.ConfirmPassword" />
+                        </div>
+                    }
                     <ValidationSummary />
-                    <HxButton ButtonType="ButtonType.Submit" Color="ThemeColor.Primary"
+                    <HxSubmit Color="ThemeColor.Primary"
                               Text="@(_registering ? "Create account" : "Sign in")"
                               Enabled="!_submitting" CssClass="w-100" />
                 </EditForm>
@@ -58,11 +66,24 @@
     private void ToggleMode()
     {
         _registering = !_registering;
+        _form.ConfirmPassword = "";
         _error = null;
     }
 
     private async Task SubmitAsync()
     {
+        if (_registering && string.IsNullOrEmpty(_form.ConfirmPassword))
+        {
+            _error = "Please confirm your password.";
+            return;
+        }
+
+        if (_registering && _form.Password != _form.ConfirmPassword)
+        {
+            _error = "Passwords do not match.";
+            return;
+        }
+
         _submitting = true;
         _error = null;
         try
@@ -100,6 +121,7 @@
     {
         public string Email { get; set; } = "";
         public string Password { get; set; } = "";
+        public string ConfirmPassword { get; set; } = "";
         public string DisplayName { get; set; } = "";
     }
 }
