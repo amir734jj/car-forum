@@ -66,11 +66,6 @@ public static class ImageEndpoints
             return StorageUnavailable();
         }
 
-        private static ProblemHttpResult StorageUnavailable() =>
-            TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable,
-                title: "Image storage is unavailable",
-                detail: "The server's SPACES environment variables are missing or invalid.");
-
         const long requestLimit = ImageUploadLimits.MaxFileBytes + 64 * 1024;
         if (context.Request.ContentLength > requestLimit)
         {
@@ -132,6 +127,11 @@ public static class ImageEndpoints
             return InvalidImage(exception.Message);
         }
     }
+
+    private static ProblemHttpResult StorageUnavailable() =>
+        TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Image storage is unavailable",
+            detail: "The server's SPACES environment variables are missing or invalid.");
 
     private static ProblemHttpResult InvalidImage(string detail) =>
         TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,

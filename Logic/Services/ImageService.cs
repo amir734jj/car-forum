@@ -5,6 +5,8 @@ using Logic.Interfaces;
 using Microsoft.Extensions.Logging;
 using Models.Entities;
 using Shared;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
 using SqlQueryBuilderAot.Enums;
 using SqlQueryBuilderAot.Rendering.Plans;
 
@@ -81,7 +83,7 @@ public sealed class ImageService(
             var query = pipeline.Build(builder => builder.CreateUpdate<ImageRow>()
                 .Set(row => row.PostId, postId)
                 .Set(row => row.CommentId, commentId)
-                .Set(row => row.ExpiresAt, (DateTimeOffset?)null)
+                .Set(row => row.ExpiresAt, null)
                 .Where(row => row.Id, WhereOperator.Equal, id)
                 .AndWhere(row => row.OwnerId, WhereOperator.Equal, ownerId)
                 .AndWhere(row => row.ExpiresAt, WhereOperator.GreaterThan, now));
@@ -127,8 +129,8 @@ public sealed class ImageService(
         var query = pipeline.Build(builder =>
         {
             var update = builder.CreateUpdate<ImageRow>()
-                .Set(row => row.PostId, (Guid?)null)
-                .Set(row => row.CommentId, (Guid?)null)
+                .Set(row => row.PostId, null)
+                .Set(row => row.CommentId, null)
                 .Set(row => row.ExpiresAt, now);
             return commentId is { } id
                 ? update.Where(row => row.CommentId, WhereOperator.Equal, id)
@@ -177,23 +179,24 @@ public sealed class ImageService(
 
     private static (string ContentType, string Extension) Identify(ReadOnlySpan<byte> content)
     {
-        if (content.StartsWith([0xff, 0xd8, 0xff]))
+        IImageFormat format;
+        try
         {
-            return ("image/jpeg", "jpg");
+            format = Image.DetectFormat(content);
         }
-        if (content.StartsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+        catch (ImageFormatException)
         {
-            return ("image/png", "png");
+            throw new ImageValidationException("Only JPEG, PNG, GIF and WebP images are supported.");
         }
-        if (content.StartsWith("GIF87a"u8) || content.StartsWith("GIF89a"u8))
+
+        return format.DefaultMimeType switch
         {
-            return ("image/gif", "gif");
-        }
-        if (content.Length >= 12 && content.StartsWith("RIFF"u8) && content[8..12].SequenceEqual("WEBP"u8))
-        {
-            return ("image/webp", "webp");
-        }
-        throw new ImageValidationException("Only JPEG, PNG, GIF and WebP images are supported.");
+            "image/jpeg" => ("image/jpeg", "jpg"),
+            "image/png" => ("image/png", "png"),
+            "image/gif" => ("image/gif", "gif"),
+            "image/webp" => ("image/webp", "webp"),
+            _ => throw new ImageValidationException("Only JPEG, PNG, GIF and WebP images are supported.")
+        };
     }
 }
 
