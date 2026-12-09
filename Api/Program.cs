@@ -181,7 +181,7 @@ app.UseSerilogRequestLogging(options =>
         {
             return LogEventLevel.Warning;
         }
-        if (elapsed >= TimeSpan.FromSeconds(1))
+        if (elapsed >= 1000)
         {
             return LogEventLevel.Warning;
         }
