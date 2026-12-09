@@ -97,15 +97,30 @@ builder.Services.AddHttpClient("CarImages", client =>
 {
     client.BaseAddress = new Uri("https://carimagesapi.com/");
     client.Timeout = TimeSpan.FromSeconds(30);
-    var referer = builder.Configuration["COOLIFY_URL"]
-        ?? builder.Configuration["COOLIFY_FQDN"]
-        ?? "https://car-forum.hesamian.com";
-    if (!referer.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
-        !referer.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+    foreach (var configuredReferer in new[]
+             {
+                 builder.Configuration["COOLIFY_FQDN"],
+                 builder.Configuration["COOLIFY_URL"],
+                 "https://car-forum.hesamian.com"
+             })
     {
-        referer = $"https://{referer}";
+        var referer = configuredReferer?.Split(',', StringSplitOptions.TrimEntries)[0];
+        if (string.IsNullOrWhiteSpace(referer))
+        {
+            continue;
+        }
+        if (!referer.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !referer.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            referer = $"https://{referer}";
+        }
+        if (Uri.TryCreate(referer, UriKind.Absolute, out var refererUri) &&
+            !string.IsNullOrWhiteSpace(refererUri.Host))
+        {
+            client.DefaultRequestHeaders.Referrer = refererUri;
+            break;
+        }
     }
-    client.DefaultRequestHeaders.Referrer = new Uri(referer);
 }).AddTypedClient<ICarImagesApi>((client, _) =>
     RestService.ForGenerated<ICarImagesApi>(client, VehiclePhotoJsonContext.Default));
 builder.Services.AddHttpClient("Gravatar", client =>
@@ -136,7 +151,43 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseSerilogRequestLogging();
+app.UseSerilogRequestLogging(options =>
+{
+    options.GetLevel = (context, elapsed, exception) =>
+    {
+        var path = context.Request.Path.Value ?? "";
+        if (path.StartsWith("/_framework/", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/favicon.ico", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/css/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/js/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/images/", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".css", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".js", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".wasm", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".dat", StringComparison.OrdinalIgnoreCase))
+        {
+            return LogEventLevel.Verbose;
+        }
+
+        if (exception is not null)
+        {
+            return LogEventLevel.Error;
+        }
+        if (context.Response.StatusCode >= StatusCodes.Status500InternalServerError)
+        {
+            return LogEventLevel.Error;
+        }
+        if (context.Response.StatusCode >= StatusCodes.Status400BadRequest)
+        {
+            return LogEventLevel.Warning;
+        }
+        if (elapsed >= TimeSpan.FromSeconds(1))
+        {
+            return LogEventLevel.Warning;
+        }
+        return LogEventLevel.Information;
+    };
+});
 if (app.Environment.IsDevelopment())
 {
     app.UseCors("DevelopmentClient");
