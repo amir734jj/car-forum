@@ -1,21 +1,19 @@
 using Data;
-using Data.Extensions;
 using SqlQueryBuilderAot.Interfaces.Output;
 
 namespace Migrations;
 
-public abstract class MigrationBase(IDbConnectionFactory connections)
+public abstract class MigrationBase(DatabaseContext database)
 {
     protected abstract IReadOnlyList<IBuiltQuery> BuildQueries();
 
     public async Task UpAsync(CancellationToken cancellationToken)
-        => await connections.ExecuteInTransactionAsync(
-            async (connection, transaction) =>
+        => await database.ExecuteInTransactionAsync(
+            async context =>
             {
                 foreach (var query in BuildQueries())
                 {
-                    await query.ExecuteAsync(
-                        connection, cancellationToken, transaction);
+                    await context.ExecuteAsync(query, cancellationToken);
                 }
             },
             cancellationToken);

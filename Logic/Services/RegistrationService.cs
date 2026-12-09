@@ -13,7 +13,7 @@ using SqlQueryBuilderAot.Rendering.Plans;
 namespace Logic.Services;
 
 public sealed class RegistrationService(
-    IDbConnectionFactory connectionFactory,
+    DatabaseContext database,
     ILookupNormalizer normalizer,
     IPasswordHasher<ApplicationUser> passwordHasher,
     RoleManager<ApplicationRole> roleManager,
@@ -47,16 +47,18 @@ public sealed class RegistrationService(
         using var registrationLease = await coordinator.AcquireAsync(cancellationToken);
         try
         {
-            await connectionFactory.ExecuteInTransactionAsync(
-                async (connection, transaction) =>
+            await database.ExecuteInTransactionAsync(
+                async context =>
                 {
                     var firstUserQuery = pipeline.Build(builder =>
                         builder.CreateSelect<UserRow>()
                             .Select([row => row.Id]).Limit(1));
                     var firstUser =
-                        await connection.QuerySingleOrDefaultAsync<Guid?>(
-                            firstUserQuery.Sql, firstUserQuery.ToDapperParameters(cancellationToken),
-                            transaction) is null;
+                        await context.ExecuteAsync(firstUserQuery,
+                            (connection, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(
+                                firstUserQuery.Sql, firstUserQuery.ToDapperParameters(cancellationToken),
+                                transaction),
+                            cancellationToken) is null;
 
                     var insertUser = pipeline.Build(builder =>
                         builder.CreateInsert<UserRow>()
@@ -71,8 +73,7 @@ public sealed class RegistrationService(
                             .Value(row => row.ConcurrencyStamp, user.ConcurrencyStamp)
                             .Value(row => row.DisplayName, user.DisplayName)
                             .Value(row => row.CreatedAt, user.CreatedAt));
-                    await insertUser.ExecuteAsync(
-                        connection, cancellationToken, transaction);
+                    await context.ExecuteAsync(insertUser, cancellationToken);
 
                     var assignedRole =
                         firstUser ? RoleNames.Admin : RoleNames.User;
@@ -81,8 +82,7 @@ public sealed class RegistrationService(
                             .Value(row => row.Id, Guid.NewGuid())
                             .Value(row => row.UserId, user.Id)
                             .Value(row => row.RoleName, assignedRole));
-                    await insertRole.ExecuteAsync(
-                        connection, cancellationToken, transaction);
+                    await context.ExecuteAsync(insertRole, cancellationToken);
                 },
                 cancellationToken);
             return (user, null);

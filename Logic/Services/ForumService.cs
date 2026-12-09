@@ -1,7 +1,6 @@
 using Models;
 using Data;
 using Data.Extensions;
-using Npgsql;
 using Logic.DependencyInjection;
 using Shared;
 using Logic.Interfaces;
@@ -12,7 +11,7 @@ using SqlQueryBuilderAot.Rendering.Plans;
 namespace Logic.Services;
 
 public sealed class ForumService(
-    IDbConnectionFactory connectionFactory,
+    DatabaseContext database,
     IVehiclePhotoService vehiclePhotos,
     SqlQueryPipeline pipeline) : IForumService
 {
@@ -43,9 +42,10 @@ public sealed class ForumService(
                 .Select([post => post.Id]);
         });
 
-        await using var connection = connectionFactory.CreateConnection();
-        var ids = (await connection.QueryAsync<Guid>(
-            query.Sql, query.ToDapperParameters(cancellationToken))).ToList();
+        var ids = (await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QueryAsync<Guid>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken)).ToList();
         if (ids.Count == 0)
         {
             return [];
@@ -54,7 +54,7 @@ public sealed class ForumService(
         var posts = new List<PostResponse>(ids.Count);
         foreach (var id in ids)
         {
-            var post = await LoadPostAsync(connection, id, cancellationToken);
+            var post = await LoadPostAsync(id, cancellationToken);
             if (post is not null)
             {
                 posts.Add(post);
@@ -66,8 +66,7 @@ public sealed class ForumService(
     public async Task<PostDetailsResponse?> GetPostAsync(
         Guid id, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
-        var post = await LoadPostAsync(connection, id, cancellationToken);
+        var post = await LoadPostAsync(id, cancellationToken);
         if (post is null)
         {
             return null;
@@ -77,12 +76,13 @@ public sealed class ForumService(
             .Select(row => row.Id, row => row.Body, row => row.AuthorId, row => row.CreatedAt)
             .Where(row => row.PostId, WhereOperator.Equal, id)
             .OrderBy(row => row.CreatedAt));
-        var comments = (await connection.QueryAsync<CommentRow>(
-            commentsQuery.Sql, commentsQuery.ToDapperParameters(cancellationToken))).ToList();
+        var comments = (await database.ExecuteAsync(commentsQuery,
+            (connection, transaction) => connection.QueryAsync<CommentRow>(
+                commentsQuery.Sql, commentsQuery.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken)).ToList();
         foreach (var comment in comments)
         {
-            comment.Author = await GetDisplayNameAsync(
-                connection, comment.AuthorId, cancellationToken);
+            comment.Author = await GetDisplayNameAsync(comment.AuthorId, cancellationToken);
         }
 
         return new(post, comments.Select(comment => new CommentResponse(
@@ -100,7 +100,6 @@ public sealed class ForumService(
             : await vehiclePhotos.GetFirstPhotoAsync(vin, cancellationToken);
         var id = Guid.NewGuid();
 
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateInsert<PostRow>()
             .Value(row => row.Id, id)
             .Value(row => row.Make, request.Make.Trim())
@@ -112,7 +111,7 @@ public sealed class ForumService(
             .Value(row => row.PhotoUrl, photoUrl)
             .Value(row => row.AuthorId, userId)
             .Value(row => row.CreatedAt, DateTimeOffset.UtcNow));
-        await query.ExecuteAsync(connection, cancellationToken);
+        await database.ExecuteAsync(query, cancellationToken);
 
         return (await GetPostAsync(id, cancellationToken))!.Post;
     }
@@ -121,14 +120,14 @@ public sealed class ForumService(
         Guid postId, Guid userId, CreateCommentRequest request,
         CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
-        await connection.OpenAsync(cancellationToken);
         var existsQuery = pipeline.Build(builder => builder.CreateSelect<PostRow>()
             .Select([row => row.Id])
             .Where(row => row.Id, WhereOperator.Equal, postId)
             .Limit(1));
-        var exists = await connection.QuerySingleOrDefaultAsync<Guid?>(
-            existsQuery.Sql, existsQuery.ToDapperParameters(cancellationToken));
+        var exists = await database.ExecuteAsync(existsQuery,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(
+                existsQuery.Sql, existsQuery.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
         if (exists is null)
         {
             return null;
@@ -142,44 +141,50 @@ public sealed class ForumService(
             .Value(row => row.Body, request.Body.Trim())
             .Value(row => row.CreatedAt, DateTimeOffset.UtcNow)
             .Returning(row => row.Id, row => row.Body, row => row.AuthorId, row => row.CreatedAt));
-        var comment = await connection.QuerySingleAsync<CommentRow>(
-            insert.Sql, insert.ToDapperParameters(cancellationToken));
-        comment.Author = await GetDisplayNameAsync(
-            connection, comment.AuthorId, cancellationToken);
+        var comment = await database.ExecuteAsync(insert,
+            (connection, transaction) => connection.QuerySingleAsync<CommentRow>(
+                insert.Sql, insert.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
+        comment.Author = await GetDisplayNameAsync(comment.AuthorId, cancellationToken);
         return new(comment.Id, comment.Body, comment.Author, comment.CreatedAt);
     }
 
     private async Task<PostResponse?> LoadPostAsync(
-        NpgsqlConnection connection, Guid id, CancellationToken cancellationToken)
+        Guid id, CancellationToken cancellationToken)
     {
         var query = pipeline.Build(builder => builder.CreateSelect<PostRow>()
             .SelectAll()
             .Where(row => row.Id, WhereOperator.Equal, id));
-        var row = await connection.QuerySingleOrDefaultAsync<PostRow>(
-            query.Sql, query.ToDapperParameters(cancellationToken));
+        var row = await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<PostRow>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
         if (row is null)
         {
             return null;
         }
 
-        row.Author = await GetDisplayNameAsync(
-            connection, row.AuthorId, cancellationToken);
+        row.Author = await GetDisplayNameAsync(row.AuthorId, cancellationToken);
         var comments = pipeline.Build(builder => builder.CreateSelect<CommentRow>()
             .Select([comment => comment.Id])
             .Where(comment => comment.PostId, WhereOperator.Equal, row.Id));
-        row.CommentCount = (await connection.QueryAsync<Guid>(
-            comments.Sql, comments.ToDapperParameters(cancellationToken))).Count();
+        row.CommentCount = (await database.ExecuteAsync(comments,
+            (connection, transaction) => connection.QueryAsync<Guid>(
+                comments.Sql, comments.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken)).Count();
         return Map(row);
     }
 
     private async Task<string> GetDisplayNameAsync(
-        NpgsqlConnection connection, Guid userId, CancellationToken cancellationToken)
+        Guid userId, CancellationToken cancellationToken)
     {
         var query = pipeline.Build(builder => builder.CreateSelect<UserRow>()
             .Select([row => row.DisplayName])
             .Where(row => row.Id, WhereOperator.Equal, userId));
-        return await connection.QuerySingleAsync<string>(
-            query.Sql, query.ToDapperParameters(cancellationToken));
+        return await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleAsync<string>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
     }
 
     private static PostResponse Map(PostRow row) =>

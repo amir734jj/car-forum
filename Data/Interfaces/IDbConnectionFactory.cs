@@ -1,8 +1,8 @@
-using Npgsql;
+using System.Data.Common;
 
 namespace Data.Interfaces;
 
 public interface IDbConnectionFactory
 {
-    NpgsqlConnection CreateConnection();
+    DbConnection CreateConnection();
 }

@@ -11,7 +11,7 @@ using SqlQueryBuilderAot.Rendering.Plans;
 namespace Logic.Services;
 
 public sealed class GlobalConfigService(
-    IDbConnectionFactory connectionFactory,
+    DatabaseContext database,
     SqlQueryPipeline pipeline) : IGlobalConfigService, IApplicationSingleton
 {
     private GlobalConfig? _cache;
@@ -25,9 +25,10 @@ public sealed class GlobalConfigService(
 
         var valuesQuery = pipeline.Build(builder => builder.CreateSelect<GlobalConfigRow>()
             .Select(row => row.Key, row => row.Value));
-        await using var connection = connectionFactory.CreateConnection();
-        var rows = await connection.QueryAsync<GlobalConfigRow>(
-            valuesQuery.Sql, valuesQuery.ToDapperParameters(cancellationToken));
+        var rows = await database.ExecuteAsync(valuesQuery,
+            (connection, transaction) => connection.QueryAsync<GlobalConfigRow>(
+                valuesQuery.Sql, valuesQuery.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
         var config = GlobalConfigMapper.FromEntries(
             rows.Select(row => new KeyValuePair<string, string>(row.Key, row.Value)));
 
@@ -40,8 +41,8 @@ public sealed class GlobalConfigService(
     {
         ArgumentNullException.ThrowIfNull(config);
 
-        await connectionFactory.ExecuteInTransactionAsync(
-            async (connection, transaction) =>
+        await database.ExecuteInTransactionAsync(
+            async context =>
             {
                 foreach (var entry in GlobalConfigMapper.ToEntries(config))
                 {
@@ -54,8 +55,7 @@ public sealed class GlobalConfigService(
                         .OnConflict(row => row.Key).DoUpdate()
                         .Set(row => row.Value, entry.Value)
                         .Set(row => row.UpdatedAt, updatedAt));
-                    await query.ExecuteAsync(
-                        connection, cancellationToken, transaction);
+                    await context.ExecuteAsync(query, cancellationToken);
                 }
             },
             cancellationToken);
@@ -67,11 +67,13 @@ public sealed class GlobalConfigService(
         var defaults = GlobalConfigMapper.GetDefaultEntries();
         var existingQuery = pipeline.Build(builder => builder.CreateSelect<GlobalConfigRow>()
             .Select([row => row.Key]));
-        await connectionFactory.ExecuteInTransactionAsync(
-            async (connection, transaction) =>
+        await database.ExecuteInTransactionAsync(
+            async context =>
             {
-                var existing = (await connection.QueryAsync<string>(
-                    existingQuery.Sql, existingQuery.ToDapperParameters(cancellationToken), transaction))
+                var existing = (await context.ExecuteAsync(existingQuery,
+                    (connection, transaction) => connection.QueryAsync<string>(
+                        existingQuery.Sql, existingQuery.ToDapperParameters(cancellationToken), transaction),
+                    cancellationToken))
                     .ToHashSet(StringComparer.Ordinal);
                 foreach (var entry in defaults.Where(
                              entry => !existing.Contains(entry.Key)))
@@ -82,8 +84,7 @@ public sealed class GlobalConfigService(
                             .Value(row => row.Key, entry.Key)
                             .Value(row => row.Value, entry.Value)
                             .Value(row => row.UpdatedAt, DateTimeOffset.UtcNow));
-                    await query.ExecuteAsync(
-                        connection, cancellationToken, transaction);
+                    await context.ExecuteAsync(query, cancellationToken);
                 }
             },
             cancellationToken);

@@ -8,8 +8,8 @@ using SqlQueryBuilderAot.Rendering.Plans;
 namespace Migrations;
 
 public sealed class DatabaseInitializer(
-    IDbConnectionFactory connections,
-    SqlQueryPipeline pipeline) : MigrationBase(connections), IDatabaseInitializer
+    DatabaseContext database,
+    SqlQueryPipeline pipeline) : MigrationBase(database), IDatabaseInitializer
 {
     public Task InitializeAsync(CancellationToken cancellationToken) =>
         UpAsync(cancellationToken);

@@ -12,13 +12,12 @@ using SqlQueryBuilderAot.Rendering.Plans;
 namespace Logic.Services;
 
 public sealed class AdminService(
-    IDbConnectionFactory connections,
+    DatabaseContext database,
     SqlQueryPipeline pipeline) : IAdminService, IApplicationScoped
 {
     public async Task<IReadOnlyList<AdminUserResponse>> GetUsersAsync(
         CancellationToken cancellationToken)
     {
-        await using var connection = connections.CreateConnection();
         var usersQuery = pipeline.Build(builder => builder.CreateSelect<UserRow>()
             .Select(
                 user => user.Id,
@@ -38,8 +37,10 @@ public sealed class AdminService(
             .Select<AdminRoleRow>(role => role.RoleName)
             .OrderBy(user => user.CreatedAt));
 
-        var users = (await connection.QueryAsync<AdminUserRow>(
-            usersQuery.Sql, usersQuery.ToDapperParameters(cancellationToken))).ToList();
+        var users = (await database.ExecuteAsync(usersQuery,
+            (connection, transaction) => connection.QueryAsync<AdminUserRow>(
+                usersQuery.Sql, usersQuery.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken)).ToList();
         var result = new List<AdminUserResponse>(users.Count);
         foreach (var user in users)
         {
@@ -58,16 +59,18 @@ public sealed class AdminService(
     public async Task<bool> UpdateRoleAsync(
         Guid userId, bool isAdmin, CancellationToken cancellationToken)
     {
-        return await connections.ExecuteInTransactionAsync(
-            async (connection, transaction) =>
+        return await database.ExecuteInTransactionAsync(
+            async context =>
             {
                 var existsQuery = pipeline.Build(builder =>
                     builder.CreateSelect<UserRow>()
                         .Select([row => row.Id])
                         .Where(row => row.Id, WhereOperator.Equal, userId)
                         .Limit(1));
-                var exists = await connection.QuerySingleOrDefaultAsync<Guid?>(
-                    existsQuery.Sql, existsQuery.ToDapperParameters(cancellationToken), transaction);
+                var exists = await context.ExecuteAsync(existsQuery,
+                    (connection, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(
+                        existsQuery.Sql, existsQuery.ToDapperParameters(cancellationToken), transaction),
+                    cancellationToken);
                 if (exists is null)
                 {
                     return false;
@@ -80,8 +83,7 @@ public sealed class AdminService(
                             row => row.RoleName,
                             WhereOperator.In,
                             new[] { RoleNames.Admin, RoleNames.User }));
-                await removeRole.ExecuteAsync(
-                    connection, cancellationToken, transaction);
+                await context.ExecuteAsync(removeRole, cancellationToken);
                 var addRole = pipeline.Build(builder =>
                     builder.CreateInsert<UserRoleRow>()
                         .Value(row => row.Id, Guid.NewGuid())
@@ -89,8 +91,7 @@ public sealed class AdminService(
                         .Value(
                             row => row.RoleName,
                             isAdmin ? RoleNames.Admin : RoleNames.User));
-                await addRole.ExecuteAsync(
-                    connection, cancellationToken, transaction);
+                await context.ExecuteAsync(addRole, cancellationToken);
 
                 return true;
             },

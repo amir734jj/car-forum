@@ -1,4 +1,4 @@
-using System.Data;
+using System.Data.Common;
 
 using Npgsql;
 using Data.Interfaces;
@@ -12,7 +12,7 @@ public sealed class DbConnectionFactory() :
 {
     private readonly string _connectionString = ResolveConnectionString();
 
-    public NpgsqlConnection CreateConnection() => new(_connectionString);
+    public DbConnection CreateConnection() => new NpgsqlConnection(_connectionString);
 
     private static string ResolveConnectionString()
     {

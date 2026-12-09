@@ -11,7 +11,7 @@ using SqlQueryBuilderAot.Rendering.Plans;
 namespace Logic.Services;
 
 public sealed class DapperUserStore(
-    IDbConnectionFactory connectionFactory,
+    DatabaseContext database,
     SqlQueryPipeline pipeline) :
     IUserStore<ApplicationUser>,
     IUserPasswordStore<ApplicationUser>,
@@ -46,7 +46,6 @@ public sealed class DapperUserStore(
     public async Task<IdentityResult> CreateAsync(
         ApplicationUser user, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         try
         {
             var query = pipeline.Build(builder => builder.CreateInsert<UserRow>()
@@ -61,7 +60,7 @@ public sealed class DapperUserStore(
                 .Value(row => row.ConcurrencyStamp, user.ConcurrencyStamp)
                 .Value(row => row.DisplayName, user.DisplayName)
                 .Value(row => row.CreatedAt, user.CreatedAt));
-            await query.ExecuteAsync(connection, cancellationToken);
+            await database.ExecuteAsync(query, cancellationToken);
             return IdentityResult.Success;
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
@@ -77,7 +76,6 @@ public sealed class DapperUserStore(
     public async Task<IdentityResult> UpdateAsync(
         ApplicationUser user, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateUpdate<UserRow>()
             .Set(row => row.UserName, user.UserName)
             .Set(row => row.NormalizedUserName, user.NormalizedUserName)
@@ -89,17 +87,16 @@ public sealed class DapperUserStore(
             .Set(row => row.ConcurrencyStamp, user.ConcurrencyStamp)
             .Set(row => row.DisplayName, user.DisplayName)
             .Where(row => row.Id, WhereOperator.Equal, user.Id));
-        await query.ExecuteAsync(connection, cancellationToken);
+        await database.ExecuteAsync(query, cancellationToken);
         return IdentityResult.Success;
     }
 
     public async Task<IdentityResult> DeleteAsync(
         ApplicationUser user, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateDelete<UserRow>()
             .Where(row => row.Id, WhereOperator.Equal, user.Id));
-        await query.ExecuteAsync(connection, cancellationToken);
+        await database.ExecuteAsync(query, cancellationToken);
         return IdentityResult.Success;
     }
 
@@ -111,24 +108,26 @@ public sealed class DapperUserStore(
             return null;
         }
 
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateSelect<UserRow>()
             .SelectAll()
             .Where(row => row.Id, WhereOperator.Equal, id));
-        var result = await connection.QuerySingleOrDefaultAsync<UserRow>(
-            query.Sql, query.ToDapperParameters(cancellationToken));
+        var result = await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<UserRow>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
         return result?.ToIdentityUser();
     }
 
     public async Task<ApplicationUser?> FindByNameAsync(
         string normalizedUserName, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateSelect<UserRow>()
             .SelectAll()
             .Where(row => row.NormalizedUserName, WhereOperator.Equal, normalizedUserName));
-        var result = await connection.QuerySingleOrDefaultAsync<UserRow>(
-            query.Sql, query.ToDapperParameters(cancellationToken));
+        var result = await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<UserRow>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
         return result?.ToIdentityUser();
     }
 
@@ -169,12 +168,13 @@ public sealed class DapperUserStore(
     public async Task<ApplicationUser?> FindByEmailAsync(
         string normalizedEmail, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateSelect<UserRow>()
             .SelectAll()
             .Where(row => row.NormalizedEmail, WhereOperator.Equal, normalizedEmail));
-        var result = await connection.QuerySingleOrDefaultAsync<UserRow>(
-            query.Sql, query.ToDapperParameters(cancellationToken));
+        var result = await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<UserRow>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
         return result?.ToIdentityUser();
     }
 
@@ -203,68 +203,71 @@ public sealed class DapperUserStore(
     public async Task AddToRoleAsync(
         ApplicationUser user, string roleName, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateInsert<UserRoleRow>()
             .Value(row => row.Id, Guid.NewGuid())
             .Value(row => row.UserId, user.Id)
             .Value(row => row.RoleName, roleName)
             .OnConflict().DoNothing());
-        await query.ExecuteAsync(connection, cancellationToken);
+        await database.ExecuteAsync(query, cancellationToken);
     }
 
     public async Task RemoveFromRoleAsync(
         ApplicationUser user, string roleName, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateDelete<UserRoleRow>()
             .Where(row => row.UserId, WhereOperator.Equal, user.Id)
             .AndWhere(row => row.RoleName, WhereOperator.Equal, roleName));
-        await query.ExecuteAsync(connection, cancellationToken);
+        await database.ExecuteAsync(query, cancellationToken);
     }
 
     public async Task<IList<string>> GetRolesAsync(
         ApplicationUser user, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateSelect<UserRoleRow>()
             .Select([row => row.RoleName])
             .Where(row => row.UserId, WhereOperator.Equal, user.Id)
             .OrderBy(row => row.RoleName));
-        return (await connection.QueryAsync<string>(
-            query.Sql, query.ToDapperParameters(cancellationToken))).ToList();
+        return (await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QueryAsync<string>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken)).ToList();
     }
 
     public async Task<bool> IsInRoleAsync(
         ApplicationUser user, string roleName, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateSelect<UserRoleRow>()
             .Select([row => row.UserId])
             .Where(row => row.UserId, WhereOperator.Equal, user.Id)
             .AndWhere(row => row.RoleName, WhereOperator.Equal, roleName)
             .Limit(1));
-        var match = await connection.QuerySingleOrDefaultAsync<Guid?>(
-            query.Sql, query.ToDapperParameters(cancellationToken));
+        var match = await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken);
         return match is not null;
     }
 
     public async Task<IList<ApplicationUser>> GetUsersInRoleAsync(
         string roleName, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var idsQuery = pipeline.Build(builder => builder.CreateSelect<UserRoleRow>()
             .Select([row => row.UserId])
             .Where(row => row.RoleName, WhereOperator.Equal, roleName));
-        var ids = (await connection.QueryAsync<Guid>(
-            idsQuery.Sql, idsQuery.ToDapperParameters(cancellationToken))).ToList();
+        var ids = (await database.ExecuteAsync(idsQuery,
+            (connection, transaction) => connection.QueryAsync<Guid>(
+                idsQuery.Sql, idsQuery.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken)).ToList();
         var users = new List<ApplicationUser>(ids.Count);
         foreach (var id in ids)
         {
             var userQuery = pipeline.Build(builder => builder.CreateSelect<UserRow>()
                 .SelectAll()
                 .Where(row => row.Id, WhereOperator.Equal, id));
-            var user = await connection.QuerySingleAsync<UserRow>(
-                userQuery.Sql, userQuery.ToDapperParameters(cancellationToken));
+            var user = await database.ExecuteAsync(userQuery,
+                (connection, transaction) => connection.QuerySingleAsync<UserRow>(
+                    userQuery.Sql, userQuery.ToDapperParameters(cancellationToken), transaction),
+                cancellationToken);
             users.Add(user.ToIdentityUser());
         }
         return users;
@@ -272,7 +275,7 @@ public sealed class DapperUserStore(
 }
 
 public sealed class DapperRoleStore(
-    IDbConnectionFactory connectionFactory,
+    DatabaseContext database,
     SqlQueryPipeline pipeline) : IRoleStore<ApplicationRole>
 {
     public void Dispose() { }
@@ -280,36 +283,33 @@ public sealed class DapperRoleStore(
     public async Task<IdentityResult> CreateAsync(
         ApplicationRole role, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateInsert<RoleRow>()
             .Value(row => row.Id, role.Id)
             .Value(row => row.Name, role.Name)
             .Value(row => row.NormalizedName, role.NormalizedName)
             .Value(row => row.ConcurrencyStamp, role.ConcurrencyStamp));
-        await query.ExecuteAsync(connection, cancellationToken);
+        await database.ExecuteAsync(query, cancellationToken);
         return IdentityResult.Success;
     }
 
     public async Task<IdentityResult> UpdateAsync(
         ApplicationRole role, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateUpdate<RoleRow>()
             .Set(row => row.Name, role.Name)
             .Set(row => row.NormalizedName, role.NormalizedName)
             .Set(row => row.ConcurrencyStamp, role.ConcurrencyStamp)
             .Where(row => row.Id, WhereOperator.Equal, role.Id));
-        await query.ExecuteAsync(connection, cancellationToken);
+        await database.ExecuteAsync(query, cancellationToken);
         return IdentityResult.Success;
     }
 
     public async Task<IdentityResult> DeleteAsync(
         ApplicationRole role, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateDelete<RoleRow>()
             .Where(row => row.Id, WhereOperator.Equal, role.Id));
-        await query.ExecuteAsync(connection, cancellationToken);
+        await database.ExecuteAsync(query, cancellationToken);
         return IdentityResult.Success;
     }
 
@@ -347,26 +347,28 @@ public sealed class DapperRoleStore(
             return null;
         }
 
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateSelect<RoleRow>()
             .SelectAll()
             .Where(row => row.Id, WhereOperator.Equal, id));
-        return Map(await connection.QuerySingleOrDefaultAsync<RoleRow>(
-            query.Sql, query.ToDapperParameters(cancellationToken)));
+        return Map(await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<RoleRow>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken));
     }
 
     public async Task<ApplicationRole?> FindByNameAsync(
         string normalizedRoleName, CancellationToken cancellationToken)
     {
-        await using var connection = connectionFactory.CreateConnection();
         var query = pipeline.Build(builder => builder.CreateSelect<RoleRow>()
             .SelectAll()
             .Where(
                 row => row.NormalizedName,
                 WhereOperator.Equal,
                 normalizedRoleName));
-        return Map(await connection.QuerySingleOrDefaultAsync<RoleRow>(
-            query.Sql, query.ToDapperParameters(cancellationToken)));
+        return Map(await database.ExecuteAsync(query,
+            (connection, transaction) => connection.QuerySingleOrDefaultAsync<RoleRow>(
+                query.Sql, query.ToDapperParameters(cancellationToken), transaction),
+            cancellationToken));
     }
 
     private static ApplicationRole? Map(RoleRow? row) =>
