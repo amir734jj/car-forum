@@ -31,6 +31,18 @@ main {
     flex: 1;
 }
 
+:root .color-mode-light-icon {
+    display: none;
+}
+
+:root[data-bs-theme="dark"] .color-mode-light-icon {
+    display: inline-block;
+}
+
+:root[data-bs-theme="dark"] .color-mode-dark-icon {
+    display: none;
+}
+
 .hero {
     background:
         linear-gradient(115deg, rgba(4, 22, 43, .95), rgba(15, 92, 143, .82)),

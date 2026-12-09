@@ -33,5 +33,11 @@
         }
     });
 
-    window.carForumColorMode = { apply };
+    function toggle() {
+        const next = document.documentElement.dataset.bsTheme === "dark" ? "light" : "dark";
+        apply(next);
+        return next;
+    }
+
+    window.carForumColorMode = { apply, toggle };
 })();

@@ -2,11 +2,12 @@
 @inject ISessionStorageService Storage
 @inject IJSRuntime JS
 
-<HxSelect TItem="string" TValue="string" Label="Appearance" LabelCssClass="visually-hidden"
-          Data="Preferences" TextSelector="GetPreferenceLabel" ValueSelector="value => value"
-          AutoSort="false" Nullable="false" InputSize="InputSize.Small"
-          @bind-Value="_preference" @bind-Value:after="SavePreferenceAsync"
-          Enabled="@(_ready && !_saving)" />
+<HxButton Color="ThemeColor.Light" Outline="true" Size="ButtonSize.Small"
+          AriaLabel="Toggle light and dark mode" Tooltip="Toggle light and dark mode"
+          OnClick="ToggleAsync" Enabled="@(_ready && !_saving)">
+    <HxIcon Icon="BootstrapIcon.Sun" CssClass="color-mode-light-icon" />
+    <HxIcon Icon="BootstrapIcon.Moon" CssClass="color-mode-dark-icon" />
+</HxButton>
 @if (_error is not null)
 {
     <HxAlert Color="ThemeColor.Warning" CssClass="mb-0 small">@_error</HxAlert>
@@ -15,7 +16,6 @@
 @code {
     private const string StorageKey = "car-forum-color-mode";
     private static readonly string[] Preferences = ["system", "light", "dark"];
-    private string _preference = "system";
     private string? _error;
     private bool _ready;
     private bool _saving;
@@ -30,8 +30,7 @@
                 throw new InvalidDataException("The saved appearance preference is invalid.");
             }
 
-            _preference = preference ?? "system";
-            await JS.InvokeVoidAsync("carForumColorMode.apply", _preference);
+            await JS.InvokeVoidAsync("carForumColorMode.apply", preference ?? "system");
         }
         catch (Exception ex)
         {
@@ -43,14 +42,14 @@
         }
     }
 
-    private async Task SavePreferenceAsync()
+    private async Task ToggleAsync()
     {
         _error = null;
         _saving = true;
         try
         {
-            await JS.InvokeVoidAsync("carForumColorMode.apply", _preference);
-            await Storage.SetItemAsStringAsync(StorageKey, _preference);
+            var preference = await JS.InvokeAsync<string>("carForumColorMode.toggle");
+            await Storage.SetItemAsStringAsync(StorageKey, preference);
         }
         catch (Exception ex)
         {
@@ -62,11 +61,4 @@
         }
     }
 
-    private static string GetPreferenceLabel(string preference) => preference switch
-    {
-        "system" => "System",
-        "light" => "Light",
-        "dark" => "Dark",
-        _ => throw new ArgumentOutOfRangeException(nameof(preference))
-    };
 }
