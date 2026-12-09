@@ -1,7 +1,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot AS build
 WORKDIR /src
 COPY . .
+
+RUN apk add --no-cache python3
+RUN ln -sf /usr/bin/python3 /usr/bin/python
 RUN dotnet workload install wasm-tools
+
 RUN dotnet publish UI/UI.csproj \
     -c Release \
     -o /out/client
