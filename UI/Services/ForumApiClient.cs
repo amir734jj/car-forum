@@ -58,7 +58,7 @@ internal sealed class ForumApiClient(
         {
             var error = JsonSerializer.Deserialize(
                 ex.Content,
-                UI.Serialization.ClientJsonContext.Default.RegistrationErrorResponse);
+                Serialization.ClientJsonContext.Default.RegistrationErrorResponse);
             throw new InvalidOperationException(
                 error?.Error ?? "Unable to create this account.");
         }
