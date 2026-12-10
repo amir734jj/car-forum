@@ -1,6 +1,6 @@
 namespace Api.Endpoints.Interfaces;
 
-public interface IEndpointRegistrar
+internal interface IEndpointRegistrar
 {
     static abstract void MapEndpoints(IEndpointRouteBuilder endpoints);
 }

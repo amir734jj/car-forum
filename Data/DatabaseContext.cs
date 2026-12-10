@@ -2,7 +2,10 @@ using System.Data.Common;
 using Data.Extensions;
 using Data.Interfaces;
 using Microsoft.Extensions.Logging;
+using SqlQueryBuilderAot;
+using SqlQueryBuilderAot.Interfaces.Plans;
 using SqlQueryBuilderAot.Interfaces.Output;
+using SqlQueryBuilderAot.Rendering.Plans;
 
 namespace Data;
 
@@ -10,30 +13,42 @@ public sealed class DatabaseContext
 {
     private readonly IDbConnectionFactory _connections;
     private readonly ILogger<DatabaseContext> _logger;
+    private readonly SqlQueryPipeline _pipeline;
     private readonly DbTransaction? _transaction;
 
     public DatabaseContext(
-        IDbConnectionFactory connections, ILogger<DatabaseContext> logger)
+        IDbConnectionFactory connections,
+        ILogger<DatabaseContext> logger,
+        SqlQueryPipeline pipeline)
     {
         _connections = connections;
         _logger = logger;
+        _pipeline = pipeline;
     }
 
     private DatabaseContext(
         IDbConnectionFactory connections,
         ILogger<DatabaseContext> logger,
-        DbTransaction transaction) : this(connections, logger)
+        SqlQueryPipeline pipeline,
+        DbTransaction transaction) : this(connections, logger, pipeline)
     {
         _transaction = transaction;
     }
 
-    public Task<int> ExecuteAsync(IBuiltQuery query, CancellationToken cancellationToken) =>
-        ExecuteAsync(query, (connection, transaction) =>
-            connection.ExecuteAsync(query.Sql, query.ToDapperParameters(cancellationToken), transaction),
-            cancellationToken);
+    public IBuiltQuery Build(Func<SqlQueryBuilder, IQueryPlanBuilder> build)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        return _pipeline.Build(build);
+    }
 
-    // Keep concrete Dapper result types at the caller so AOT can generate mappings.
-    public Task<T> ExecuteAsync<T>(
+    public BuiltQueryExecution Query(
+        IBuiltQuery query, CancellationToken cancellationToken) =>
+        new(this, query, cancellationToken);
+
+    public Task<int> ExecuteAsync(IBuiltQuery query, CancellationToken cancellationToken) =>
+        Query(query, cancellationToken).ExecuteAsync();
+
+    internal Task<T> ExecuteAsync<T>(
         IBuiltQuery query,
         Func<DbConnection, DbTransaction, Task<T>> execute,
         CancellationToken cancellationToken)
@@ -72,7 +87,7 @@ public sealed class DatabaseContext
         await using var connection = _connections.CreateConnection();
         await connection.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        var context = new DatabaseContext(_connections, _logger, transaction);
+        var context = new DatabaseContext(_connections, _logger, _pipeline, transaction);
         try
         {
             var result = await action(context);
@@ -104,5 +119,48 @@ public sealed class DatabaseContext
             await action(context);
             return null;
         }, cancellationToken);
+    }
+}
+
+public sealed class BuiltQueryExecution
+{
+    private readonly DatabaseContext _database;
+    private readonly IBuiltQuery _query;
+    private readonly CancellationToken _cancellationToken;
+
+    internal BuiltQueryExecution(
+        DatabaseContext database,
+        IBuiltQuery query,
+        CancellationToken cancellationToken)
+    {
+        _database = database;
+        _query = query ?? throw new ArgumentNullException(nameof(query));
+        _cancellationToken = cancellationToken;
+    }
+
+    public Task<int> ExecuteAsync() =>
+        _database.ExecuteAsync(
+            _query,
+            (connection, transaction) =>
+                connection.ExecuteAsync(
+                    _query.Sql,
+                    _query.ToDapperParameters(_cancellationToken),
+                    transaction),
+            _cancellationToken);
+
+    public Task<T> ExecuteAsync<T>(
+        Func<DbConnection, string, BuiltQueryArguments, DbTransaction, Task<T>> execute)
+    {
+        ArgumentNullException.ThrowIfNull(execute);
+
+        return _database.ExecuteAsync(
+            _query,
+            (connection, transaction) =>
+                execute(
+                    connection,
+                    _query.Sql,
+                    _query.ToDapperParameters(_cancellationToken),
+                    transaction),
+            _cancellationToken);
     }
 }

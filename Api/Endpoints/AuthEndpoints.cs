@@ -8,12 +8,9 @@ using Models.Entities;
 
 namespace Api.Endpoints;
 
-/// <summary>Describes a registration conflict.</summary>
-public sealed record RegistrationErrorResponse(string? Error);
-
-public static class AuthEndpoints
+internal static class AuthEndpoints
 {
-    public static void MapAuthEndpoints(IEndpointRouteBuilder app)
+    internal static void MapAuthEndpoints(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/auth").WithTags("Authentication");
 
@@ -143,6 +140,7 @@ public static class AuthEndpoints
 
     private static async Task<UserResponse> ToResponseAsync(
         ApplicationUser user, UserManager<ApplicationUser> userManager) =>
-        new(user.Id, user.Email ?? "", user.DisplayName, user.Bio,
+        new(user.Id, user.Email ?? "", user.DisplayName,
+            user.Bio ?? "", $"/api/users/{user.Id}/avatar",
             await userManager.IsInRoleAsync(user, RoleNames.Admin));
 }

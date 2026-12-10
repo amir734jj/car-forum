@@ -4,8 +4,9 @@ using System.Text.Json.Serialization;
 namespace Logic.Serialization;
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
-[JsonSerializable(typeof(VehiclePhotoEnvelope))]
+[JsonSerializable(typeof(VehicleListingEnvelope))]
 public sealed partial class VehiclePhotoJsonContext : JsonSerializerContext;
 
-public sealed record VehiclePhotoEnvelope(VehiclePhotoData Data, string? RemovedAt);
-public sealed record VehiclePhotoData(string[]? Retail);
+public sealed record VehicleListingEnvelope(VehicleListing[] Data);
+public sealed record VehicleListing(VehicleListingRetail? RetailListing);
+public sealed record VehicleListingRetail(string? PrimaryImage);

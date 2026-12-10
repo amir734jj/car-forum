@@ -3,14 +3,14 @@ using Shared;
 
 namespace UI.Interfaces;
 
-public interface IForumApi
+internal interface IForumApi
 {
     [Get("/api/auth/me")]
     Task<ApiResponse<UserResponse>> GetCurrentUserAsync(
         CancellationToken cancellationToken = default);
 
     [Put("/api/auth/profile")]
-    Task<UserResponse> UpdateProfileAsync(
+    Task<UserResponse> UpdateAccountProfileAsync(
         [Body] UpdateProfileRequest request,
         CancellationToken cancellationToken = default);
 
@@ -42,11 +42,20 @@ public interface IForumApi
         [AliasAs("model")] string? model = null,
         CancellationToken cancellationToken = default);
 
+    [Get("/api/cars/quick-search")]
+    Task<CarSearchResponse[]> QuickSearchCarsAsync(
+        [AliasAs("query")] string query,
+        CancellationToken cancellationToken = default);
+
     [Get("/api/posts")]
     Task<PostResponse[]> GetPostsAsync(
         [AliasAs("make")] string? make = null,
         [AliasAs("model")] string? model = null,
         [AliasAs("year")] int? year = null,
+        CancellationToken cancellationToken = default);
+
+    [Get("/api/users/garage/top")]
+    Task<TopGarageCarResponse[]> GetTopGarageCarsAsync(
         CancellationToken cancellationToken = default);
 
     [Get("/api/posts/{id}")]
@@ -63,6 +72,14 @@ public interface IForumApi
         Guid postId,
         [Body] CreateCommentRequest request,
         CancellationToken cancellationToken = default);
+
+    [Post("/api/posts/{postId}/likes")]
+    Task<LikeResponse> TogglePostLikeAsync(
+        Guid postId, CancellationToken cancellationToken = default);
+
+    [Post("/api/posts/{postId}/comments/{commentId}/likes")]
+    Task<LikeResponse> ToggleCommentLikeAsync(
+        Guid postId, Guid commentId, CancellationToken cancellationToken = default);
 
     [Get("/api/admin/config")]
     Task<GlobalConfig> GetGlobalConfigAsync(
@@ -95,5 +112,40 @@ public interface IForumApi
     Task<IApiResponse> UpdateUserDisabledAsync(
         Guid userId,
         [Body] UpdateUserDisabledRequest request,
+        CancellationToken cancellationToken = default);
+
+    [Get("/api/users/{id}")]
+    Task<ApiResponse<UserProfileResponse>> GetUserProfileAsync(
+        Guid id, CancellationToken cancellationToken = default);
+
+    [Put("/api/users/me/profile")]
+    Task<ApiResponse<UserProfileResponse>> UpdateProfileAsync(
+        [Body] UpdateProfileRequest request,
+        CancellationToken cancellationToken = default);
+
+    [Post("/api/users/me/garage")]
+    Task<GarageCarResponse> AddGarageCarAsync(
+        [Body] AddGarageCarRequest request,
+        CancellationToken cancellationToken = default);
+
+    [Delete("/api/users/me/garage/{carId}")]
+    Task<IApiResponse> DeleteGarageCarAsync(
+        Guid carId, CancellationToken cancellationToken = default);
+
+    [Multipart]
+    [Post("/api/users/me/garage/{carId}/photo")]
+    Task<IApiResponse> UploadGaragePhotoAsync(
+        Guid carId,
+        [AliasAs("file")] StreamPart file,
+        CancellationToken cancellationToken = default);
+
+    [Delete("/api/users/me/garage/{carId}/photo")]
+    Task<IApiResponse> DeleteGaragePhotoAsync(
+        Guid carId, CancellationToken cancellationToken = default);
+
+    [Multipart]
+    [Post("/api/users/me/avatar")]
+    Task<IApiResponse> UploadAvatarAsync(
+        [AliasAs("file")] StreamPart file,
         CancellationToken cancellationToken = default);
 }

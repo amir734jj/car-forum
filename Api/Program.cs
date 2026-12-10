@@ -3,6 +3,7 @@ using Api;
 using Data;
 using Logic.DependencyInjection;
 using Logic.Services;
+using Logic.Serialization;
 using Api.Endpoints;
 using Api.Serialization;
 using Api.Services;
@@ -19,6 +20,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.ResponseCompression;
 using System.Text;
 
 var builder = WebApplication.CreateSlimBuilder(args);
@@ -42,6 +44,13 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddMemoryCache();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+        ["application/wasm", "application/octet-stream"]);
+});
+builder.Services.AddSingleton<DiskContentCache>();
 builder.Services.AddSqlQueryPipeline();
 builder.Services.AddApplicationServices();
 builder.Services.AddHostedService<ImageCleanupService>();
@@ -83,7 +92,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 var principal = context.Principal;
                 var userId = principal?.FindFirstValue(ClaimTypes.NameIdentifier);
                 var tokenSecurityStamp = principal?
-                    .FindFirst(JwtTokenService.SecurityStampClaimType)?.Value;
+                    .FindFirst(IJwtTokenService.SecurityStampClaimType)?.Value;
                 if (userId is null || tokenSecurityStamp is null)
                 {
                     context.Fail("The access token is no longer valid.");
@@ -111,10 +120,49 @@ builder.Services.AddHttpClient("Nhtsa", client =>
     client.Timeout = TimeSpan.FromSeconds(15);
 }).AddTypedClient<INhtsaApi>((client, _) =>
     RestService.ForGenerated<INhtsaApi>(client, VehicleJsonContext.Default));
-builder.Services.AddHttpClient<IVehiclePhotoService, VehiclePhotoService>(client =>
+builder.Services.AddHttpClient("AutoDev", client =>
 {
     client.BaseAddress = new Uri("https://api.auto.dev/");
     client.Timeout = TimeSpan.FromSeconds(20);
+}).AddTypedClient<IAutoDevApi>((client, _) =>
+    RestService.ForGenerated<IAutoDevApi>(client, VehiclePhotoJsonContext.Default));
+builder.Services.AddHttpClient("CarImages", client =>
+{
+    client.BaseAddress = new Uri("https://carimagesapi.com/");
+    client.Timeout = TimeSpan.FromSeconds(30);
+    foreach (var configuredReferer in new[]
+             {
+                 builder.Configuration["COOLIFY_FQDN"],
+                 builder.Configuration["COOLIFY_URL"],
+                 "https://car-forum.hesamian.com"
+             })
+    {
+        var referer = configuredReferer?.Split(',', StringSplitOptions.TrimEntries)[0];
+        if (string.IsNullOrWhiteSpace(referer))
+        {
+            continue;
+        }
+        if (!referer.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !referer.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            referer = $"https://{referer}";
+        }
+        if (Uri.TryCreate(referer, UriKind.Absolute, out var refererUri) &&
+            !string.IsNullOrWhiteSpace(refererUri.Host))
+        {
+            client.DefaultRequestHeaders.Referrer = refererUri;
+            break;
+        }
+    }
+}).AddTypedClient<ICarImagesApi>((client, _) =>
+    RestService.ForGenerated<ICarImagesApi>(client, VehiclePhotoJsonContext.Default));
+builder.Services.AddHttpClient("Gravatar", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddHttpClient<IVehiclePhotoService, VehiclePhotoService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
 });
 
 builder.Services.AddCors(options =>
@@ -136,7 +184,43 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseSerilogRequestLogging();
+app.UseSerilogRequestLogging(options =>
+{
+    options.GetLevel = (context, elapsed, exception) =>
+    {
+        var path = context.Request.Path.Value ?? "";
+        if (path.StartsWith("/_framework/", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/favicon.ico", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/css/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/js/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/images/", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".css", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".js", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".wasm", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".dat", StringComparison.OrdinalIgnoreCase))
+        {
+            return LogEventLevel.Verbose;
+        }
+
+        if (exception is not null)
+        {
+            return LogEventLevel.Error;
+        }
+        if (context.Response.StatusCode >= StatusCodes.Status500InternalServerError)
+        {
+            return LogEventLevel.Error;
+        }
+        if (context.Response.StatusCode >= StatusCodes.Status400BadRequest)
+        {
+            return LogEventLevel.Warning;
+        }
+        if (elapsed >= 1000)
+        {
+            return LogEventLevel.Warning;
+        }
+        return LogEventLevel.Information;
+    };
+});
 if (app.Environment.IsDevelopment())
 {
     app.UseCors("DevelopmentClient");
@@ -173,12 +257,25 @@ var staticFileOptions = new StaticFileOptions
     ContentTypeProvider = contentTypes,
     OnPrepareResponse = context =>
     {
-        if (context.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+        if (context.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ||
+            context.File.Name.Equals("app.css", StringComparison.OrdinalIgnoreCase))
         {
             context.Context.Response.Headers.CacheControl = "no-cache";
+            return;
+        }
+
+        var path = context.Context.Request.Path.Value ?? "";
+        if ((path.StartsWith("/_framework/", StringComparison.Ordinal) &&
+             !path.EndsWith("/blazor.webassembly.js", StringComparison.Ordinal)) ||
+            path.StartsWith("/css/app.", StringComparison.Ordinal) ||
+            path.StartsWith("/js/color-mode.", StringComparison.Ordinal) ||
+            path.StartsWith("/js/site-theme.", StringComparison.Ordinal))
+        {
+            context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
         }
     }
 };
+app.UseResponseCompression();
 app.UseStaticFiles(staticFileOptions);
 
 app.MapApplicationEndpoints();

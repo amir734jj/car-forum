@@ -3,7 +3,7 @@ using Models.Interfaces;
 
 namespace Models.Entities;
 
-[Table("asp_net_users")]
+[Table("users")]
 public sealed class UserRow : IEntity
 {
     [Dapper.UseColumnAttribute, Column("id")]
@@ -37,10 +37,13 @@ public sealed class UserRow : IEntity
     public string DisplayName { get; set; } = "";
 
     [Dapper.UseColumnAttribute, Column("bio")]
-    public string Bio { get; set; } = "";
+    public string? Bio { get; set; }
 
     [Dapper.UseColumnAttribute, Column("is_disabled")]
     public bool IsDisabled { get; set; }
+
+    [Dapper.UseColumnAttribute, Column("avatar_object_key")]
+    public string? AvatarObjectKey { get; set; }
 
     [Dapper.UseColumnAttribute, Column("created_at")]
     public DateTimeOffset CreatedAt { get; set; }
@@ -59,6 +62,7 @@ public sealed class UserRow : IEntity
         DisplayName = DisplayName,
         Bio = Bio,
         IsDisabled = IsDisabled,
+        AvatarObjectKey = AvatarObjectKey,
         CreatedAt = CreatedAt
     };
 }

@@ -3,10 +3,13 @@
 @inject NavigationManager Navigation
 
 <PageTitle>Account</PageTitle>
+<SeoHead Title="Account | Car Forum"
+         Description="Sign in to or create a Car Forum account."
+         Robots="noindex, nofollow" />
 
 <div class="row justify-content-center">
     <div class="col-md-7 col-lg-5">
-        <HxCard CssClass="border-0 shadow-sm" BodyCssClass="p-4">
+        <HxCard CssClass="border shadow-sm" BodyCssClass="p-4">
             <BodyTemplate>
                 <HxCardTitle HtmlElement="h1" CssClass="h3">@(_registering ? "Create account" : "Sign in")</HxCardTitle>
                 @if (!string.IsNullOrWhiteSpace(_error))
@@ -20,9 +23,13 @@
                         <HxInputText Label="Display name" CssClass="mb-3" @bind-Value="_form.DisplayName" />
                     }
                     <HxInputText Label="Email" Type="InputType.Email" CssClass="mb-3" @bind-Value="_form.Email" />
-                    <HxInputText Label="Password" Type="InputType.Password" CssClass="mb-3" @bind-Value="_form.Password" />
+                    <HxInputText Label="Password" Type="InputType.Password" CssClass="@(_registering ? "mb-1" : "mb-3")"
+                                 @bind-Value="_form.Password" />
                     @if (_registering)
                     {
+                        <div class="form-text mb-3">
+                            Use at least 8 characters with uppercase, lowercase, and a number.
+                        </div>
                         <HxInputText Label="Confirm password" Type="InputType.Password" CssClass="mb-3"
                                      @bind-Value="_form.ConfirmPassword" />
                     }
@@ -66,6 +73,12 @@
             return;
         }
 
+        if (_registering && !IsStrongPassword(_form.Password))
+        {
+            _error = "Use at least 8 characters, including uppercase and lowercase letters and a number.";
+            return;
+        }
+
         if (_registering && _form.Password != _form.ConfirmPassword)
         {
             _error = "Passwords do not match.";
@@ -95,15 +108,27 @@
             }
             Navigation.NavigateTo("/");
         }
-        catch (Exception ex)
+        catch (InvalidOperationException ex)
         {
             _error = ex.Message;
+        }
+        catch (Exception)
+        {
+            _error = _registering
+                ? "Unable to create your account. Please check your details and try again."
+                : "Unable to sign in. Check your email and password.";
         }
         finally
         {
             _submitting = false;
         }
     }
+
+    private static bool IsStrongPassword(string password) =>
+        password.Length >= 8 &&
+        password.Any(char.IsUpper) &&
+        password.Any(char.IsLower) &&
+        password.Any(char.IsDigit);
 
     private sealed class AccountEditor
     {

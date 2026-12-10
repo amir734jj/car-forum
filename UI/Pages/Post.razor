@@ -5,6 +5,10 @@
 @inject IHxMessageBoxService MessageBox
 
 <PageTitle>@(_details?.Post.Title ?? "Discussion")</PageTitle>
+<SeoHead Title="@((_details?.Post.Title ?? "Discussion") + " | Car Forum")"
+         Description="@GetSeoDescription()"
+         OpenGraphType="article"
+         ImageUrl="@GetSeoImageUrl()" />
 
 @if (_loading)
 {
@@ -18,20 +22,16 @@ else if (_details is null)
 {
     <div class="empty-state rounded-3 p-5 text-center">
         <h1 class="h3">Discussion not found</h1>
-        <a href="/">Return to all discussions</a>
+        <HxNavLink Href="/" CssClass="d-inline p-0">Return to all discussions</HxNavLink>
     </div>
 }
 else
 {
     <HxBreadcrumb>
         <HxBreadcrumbItem Href="/" Text="Discussions" />
-        <HxBreadcrumbItem Href="@GetVehicleDiscussionsUrl(_details.Post.Make)"
-                          Text="@_details.Post.Make" />
-        <HxBreadcrumbItem Href="@GetVehicleDiscussionsUrl(_details.Post.Make, _details.Post.Model)"
-                          Text="@_details.Post.Model" />
-        <HxBreadcrumbItem Href="@GetVehicleDiscussionsUrl(
-                                  _details.Post.Make, _details.Post.Model, _details.Post.Year)"
-                          Text="@_details.Post.Year.ToString()" />
+        <HxBreadcrumbItem Href="@GetMakeUrl(_details.Post)" Text="@_details.Post.Make" />
+        <HxBreadcrumbItem Href="@GetModelUrl(_details.Post)" Text="@_details.Post.Model" />
+        <HxBreadcrumbItem Href="@GetYearUrl(_details.Post)" Text="@_details.Post.Year.ToString()" />
         <HxBreadcrumbItem Text="@_details.Post.Title" Active="true" />
     </HxBreadcrumb>
 
@@ -41,23 +41,48 @@ else
     }
 
     <article>
-        <HxCard CssClass="border-0 shadow-sm mb-4 overflow-hidden" BodyCssClass="p-4"
-                ImageSrc="@(string.IsNullOrWhiteSpace(_details.Post.PhotoUrl) ? null : _details.Post.PhotoUrl)"
-                ImageCssClass="post-hero-photo" ImageAlt="@($"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}")">
+        <HxCard CssClass="border shadow-sm mb-4 overflow-hidden" BodyCssClass="p-4">
             <BodyTemplate>
-                <HxBadge Color="ThemeColor.Primary">@_details.Post.Year @_details.Post.Make @_details.Post.Model</HxBadge>
-                <HxCardTitle HtmlElement="h1" CssClass="mt-3">@_details.Post.Title</HxCardTitle>
+                <div class="post-heading">
+                    @if (!string.IsNullOrWhiteSpace(_details.Post.PhotoUrl))
+                    {
+                        <HxNavLink Href="@GetVehicleDiscussionsUrl(_details.Post)" CssClass="post-photo-link p-0">
+                            <img class="post-photo"
+                                 src="@Api.ResolveApiUrl(_details.Post.PhotoUrl)"
+                                 alt="@($"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}")"
+                                 decoding="async" />
+                        </HxNavLink>
+                    }
+                    <div class="post-heading-content">
+                        <HxBadge Color="ThemeColor.Primary">@_details.Post.Year @_details.Post.Make @_details.Post.Model</HxBadge>
+                        <HxCardTitle HtmlElement="h1" CssClass="h3 mt-2 mb-0">@_details.Post.Title</HxCardTitle>
+                    </div>
+                </div>
                 <div class="text-body-secondary small mb-3">
-                    Posted by @_details.Post.Author on @_details.Post.CreatedAt.LocalDateTime
+                    <img class="avatar avatar-small me-1"
+                         width="28" height="28"
+                         src="@Api.ResolveApiUrl(_details.Post.AuthorAvatarUrl)" alt="" />
+                    Posted by <HxNavLink Href="@($"/users/{_details.Post.AuthorId}")" CssClass="d-inline p-0">@_details.Post.Author</HxNavLink>
+                    on @_details.Post.CreatedAt.LocalDateTime
                 </div>
                 <HxCardText CssClass="post-body">@_details.Post.Body</HxCardText>
                 <ImageGallery Images="@_details.Post.Images" />
-                @if (State.CurrentUser?.IsAdmin == true)
-                {
-                    <HxButton Text="Delete discussion" CssClass="mt-3" Color="ThemeColor.Danger"
-                              Outline="true" Size="ButtonSize.Small" OnClick="DeletePostAsync"
-                              Enabled="@(!_deleting && !_commenting)" />
-                }
+                <div class="post-actions">
+                    <HxButton
+                        Text="@_details.Post.LikeCount.ToString()"
+                        Icon="@(_details.Post.IsLikedByCurrentUser ? BootstrapIcon.HandThumbsUpFill : BootstrapIcon.HandThumbsUp)"
+                        Color="@(_details.Post.IsLikedByCurrentUser ? ThemeColor.Primary : ThemeColor.Secondary)"
+                        Outline="@(!_details.Post.IsLikedByCurrentUser)"
+                        Size="ButtonSize.Small"
+                        OnClick="TogglePostLikeAsync"
+                        Enabled="@(!_likingPost && State.CurrentUser is not null && State.CurrentUser.Id != _details.Post.AuthorId)" />
+                    @if (State.CurrentUser?.IsAdmin == true)
+                    {
+                        <HxButton Text="Delete discussion" CssClass="action-delete" Color="ThemeColor.Danger"
+                                  Outline="true" Size="ButtonSize.Small" OnClick="DeletePostAsync"
+                                  Enabled="@(!_deleting && !_commenting)" />
+                    }
+                </div>
             </BodyTemplate>
         </HxCard>
     </article>
@@ -67,21 +92,34 @@ else
         <div class="vstack gap-3 mb-4">
             @foreach (var comment in _details.Comments)
             {
-                <HxCard CssClass="border-0 shadow-sm">
+                <HxCard CssClass="border shadow-sm" BodyCssClass="p-4">
                     <BodyTemplate>
                         <HxCardText CssClass="mb-2">@comment.Body</HxCardText>
                         <ImageGallery Images="@comment.Images" />
-                        <div class="d-flex justify-content-between align-items-center gap-3">
+                        <div class="comment-author-row">
                             <span class="small text-body-secondary">
-                                @comment.Author · @comment.CreatedAt.LocalDateTime
+                                <img class="avatar avatar-small me-1"
+                                     width="28" height="28"
+                                     src="@Api.ResolveApiUrl(comment.AuthorAvatarUrl)" alt="" />
+                                <HxNavLink Href="@($"/users/{comment.AuthorId}")" CssClass="d-inline p-0">@comment.Author</HxNavLink> · @comment.CreatedAt.LocalDateTime
                             </span>
-                            @if (State.CurrentUser?.IsAdmin == true)
-                            {
-                                <HxButton Text="Delete comment" Color="ThemeColor.Danger"
-                                          Outline="true" Size="ButtonSize.Small"
-                                          OnClick="() => DeleteCommentAsync(comment.Id)"
-                                          Enabled="@(!_deleting && !_commenting)" />
-                            }
+                            <div class="comment-actions">
+                                <HxButton
+                                    Text="@comment.LikeCount.ToString()"
+                                    Icon="@(comment.IsLikedByCurrentUser ? BootstrapIcon.HandThumbsUpFill : BootstrapIcon.HandThumbsUp)"
+                                    Color="@(comment.IsLikedByCurrentUser ? ThemeColor.Primary : ThemeColor.Secondary)"
+                                    Outline="@(!comment.IsLikedByCurrentUser)"
+                                    Size="ButtonSize.Small"
+                                    OnClick="() => ToggleCommentLikeAsync(comment)"
+                                    Enabled="@(!_likingComments.Contains(comment.Id) && State.CurrentUser is not null && State.CurrentUser.Id != comment.AuthorId)" />
+                                @if (State.CurrentUser?.IsAdmin == true)
+                                {
+                                    <HxButton Text="Delete comment" CssClass="action-delete" Color="ThemeColor.Danger"
+                                              Outline="true" Size="ButtonSize.Small"
+                                              OnClick="() => DeleteCommentAsync(comment.Id)"
+                                              Enabled="@(!_deleting && !_commenting)" />
+                                }
+                            </div>
                         </div>
                     </BodyTemplate>
                 </HxCard>
@@ -91,7 +129,7 @@ else
         @if (State.CurrentUser is null)
         {
             <HxCard>
-                <BodyTemplate><a href="/account">Sign in to add a comment.</a></BodyTemplate>
+                <BodyTemplate><HxNavLink Href="/account" CssClass="d-inline p-0">Sign in to add a comment.</HxNavLink></BodyTemplate>
             </HxCard>
         }
         else
@@ -105,8 +143,10 @@ else
                     <BodyTemplate>
                         <HxInputTextArea Label="Add a comment" rows="4" @bind-Value="_comment.Body" />
                         <ImageUpload @key="_comment" @ref="_commentImages" Disabled="@(_commenting || _deleting)" />
-                        <HxSubmit CssClass="mt-3"
-                                  Color="ThemeColor.Primary" Text="Comment" Enabled="@(!_commenting && !_deleting)" />
+                        <HxSubmit CssClass="mt-2" Spinner="_commenting"
+                                  Color="ThemeColor.Primary"
+                                  Text="@(_commenting ? "Posting comment…" : "Comment")"
+                                  Enabled="@(!_commenting && !_deleting)" />
                     </BodyTemplate>
                 </HxCard>
             </EditForm>
@@ -121,10 +161,30 @@ else
     private bool _loading = true;
     private bool _commenting;
     private bool _deleting;
+    private bool _likingPost;
+    private readonly HashSet<Guid> _likingComments = [];
     private string? _error;
     private string? _moderationError;
     private string? _commentError;
     private ImageUpload? _commentImages;
+
+    private string GetSeoDescription() =>
+        _details is null
+            ? "Read a vehicle discussion on Car Forum."
+            : $"{_details.Post.Year} {_details.Post.Make} {_details.Post.Model}: {_details.Post.Body}";
+
+    private string? GetSeoImageUrl() =>
+        string.IsNullOrWhiteSpace(_details?.Post.PhotoUrl)
+            ? null
+            : Api.ResolveApiUrl(_details.Post.PhotoUrl);
+
+    private string GetVehicleDiscussionsUrl(PostResponse post) =>
+        Navigation.GetUriWithQueryParameters(Navigation.BaseUri, new Dictionary<string, object?>
+        {
+            ["make"] = post.Make,
+            ["model"] = post.Model,
+            ["year"] = post.Year
+        });
 
     private string GetVehicleDiscussionsUrl(
         string make, string? model = null, int? year = null)
@@ -142,6 +202,16 @@ else
 
         return Navigation.GetUriWithQueryParameters(Navigation.BaseUri, filters);
     }
+
+    private string GetMakeUrl(PostResponse post) =>
+        Navigation.GetUriWithQueryParameters(Navigation.BaseUri,
+            new Dictionary<string, object?> { ["make"] = post.Make });
+
+    private string GetModelUrl(PostResponse post) =>
+        Navigation.GetUriWithQueryParameters(Navigation.BaseUri,
+            new Dictionary<string, object?> { ["make"] = post.Make, ["model"] = post.Model });
+
+    private string GetYearUrl(PostResponse post) => GetVehicleDiscussionsUrl(post);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -191,6 +261,71 @@ else
         finally
         {
             _commenting = false;
+        }
+    }
+
+    private async Task TogglePostLikeAsync()
+    {
+        if (_details is null || _likingPost)
+        {
+            return;
+        }
+
+        _likingPost = true;
+        _moderationError = null;
+        try
+        {
+            var result = await Api.TogglePostLikeAsync(_details.Post.Id);
+            _details = _details with
+            {
+                Post = _details.Post with
+                {
+                    LikeCount = result.LikeCount,
+                    IsLikedByCurrentUser = result.Liked
+                }
+            };
+        }
+        catch (Exception ex)
+        {
+            _moderationError = ex.Message;
+        }
+        finally
+        {
+            _likingPost = false;
+        }
+    }
+
+    private async Task ToggleCommentLikeAsync(CommentResponse comment)
+    {
+        if (_details is null || !_likingComments.Add(comment.Id))
+        {
+            return;
+        }
+
+        _moderationError = null;
+        try
+        {
+            var result = await Api.ToggleCommentLikeAsync(_details.Post.Id, comment.Id);
+            _details = _details with
+            {
+                Comments = _details.Comments
+                    .Select(item => item.Id == comment.Id
+                        ? item with
+                        {
+                            LikeCount = result.LikeCount,
+                            IsLikedByCurrentUser = result.Liked
+                        }
+                        : item)
+                    .ToArray()
+            };
+        }
+        catch (Exception ex)
+        {
+            _moderationError = ex.Message;
+        }
+        finally
+        {
+            _likingComments.Remove(comment.Id);
         }
     }
 

@@ -1,110 +1,304 @@
+@page "/users/{Id:guid}"
 @page "/profile"
 @using System.ComponentModel.DataAnnotations
 @inject ForumApiClient Api
 @inject ForumAppState State
 @inject NavigationManager Navigation
 
-<PageTitle>Profile</PageTitle>
+<PageTitle>@(_profile?.DisplayName ?? "User profile")</PageTitle>
+<SeoHead Title="@((_profile?.DisplayName ?? "User profile") + " | Car Forum")"
+         Description="@(_profile is null ? "View a Car Forum member profile." : $"{_profile.DisplayName}'s posts, comments, and garage on Car Forum.")"
+         OpenGraphType="profile"
+         ImageUrl="@(_profile is null ? null : Api.ResolveApiUrl(_profile.AvatarUrl))" />
 
 @if (_loading)
 {
     <div class="text-center py-5"><HxSpinner Color="ThemeColor.Primary" /></div>
 }
-else if (!string.IsNullOrWhiteSpace(_loadError))
+else if (_profile is null)
 {
-    <HxAlert Color="ThemeColor.Danger">@_loadError</HxAlert>
+    <div class="empty-state rounded-3 p-5 text-center">
+        <h1 class="h3">User not found</h1>
+        <HxNavLink Href="/" CssClass="d-inline p-0">Return to discussions</HxNavLink>
+    </div>
 }
-else if (State.CurrentUser is not null)
+else
 {
-    <h1 class="h2 mb-4">Profile</h1>
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <HxAlert Color="ThemeColor.Danger">@_error</HxAlert>
+    }
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <HxAlert Color="ThemeColor.Success">@_message</HxAlert>
+    }
+    <section class="profile-header d-flex align-items-center gap-3 mb-4">
+        <img class="avatar" src="@Api.ResolveApiUrl(_profile.AvatarUrl)" alt="@_profile.DisplayName"
+             decoding="async" />
+        <div class="profile-header-content">
+            <h1 class="h2 mb-1">@_profile.DisplayName</h1>
+            <div class="text-body-secondary small">Member since @_profile.CreatedAt.LocalDateTime.ToString("MMMM d, yyyy")</div>
+            @if (!string.IsNullOrWhiteSpace(_profile.Bio))
+            {
+                <p class="profile-bio mb-0 mt-2">@_profile.Bio</p>
+            }
+        </div>
+    </section>
+
+    @if (IsOwner)
+    {
+        <div class="row g-4 mb-4">
+            <div class="col-lg-7">
+                <HxCard CssClass="border shadow-sm h-100">
+                    <BodyTemplate>
+                        <HxCardTitle HtmlElement="h2" CssClass="h4">About you</HxCardTitle>
+                        <EditForm Model="_profileEditor" OnValidSubmit="SaveProfileAsync">
+                            <DataAnnotationsValidator />
+                            <HxInputText Label="Display name" CssClass="mb-3"
+                                         @bind-Value="_profileEditor.DisplayName" />
+                            <HxInputTextArea Label="Bio" rows="4"
+                                             @bind-Value="_profileEditor.Bio" />
+                            <div class="small text-body-secondary mt-1">
+                                @_profileEditor.Bio.Length / 500 characters
+                            </div>
+                            <ValidationSummary />
+                            <HxSubmit CssClass="mt-3" Color="ThemeColor.Primary"
+                                      Text="@(_savingProfile ? "Saving…" : "Save profile")"
+                                      Spinner="_savingProfile" Enabled="!_savingProfile" />
+                        </EditForm>
+                    </BodyTemplate>
+                </HxCard>
+            </div>
+            <div class="col-lg-5">
+                <HxCard CssClass="border shadow-sm h-100">
+                    <BodyTemplate>
+                        <HxCardTitle HtmlElement="h2" CssClass="h4">Your profile picture</HxCardTitle>
+                        <HxInputFile Label="Profile picture"
+                                     OnChange="UploadAvatarAsync"
+                                     Accept="image/jpeg,image/png,image/gif,image/webp"
+                                     MaxFileSize="@ImageUploadLimits.MaxFileBytes"
+                                     Enabled="!_uploadingAvatar"
+                                     Hint="JPEG, PNG, GIF or WebP, up to 5 MB. A generated avatar is shown until you upload one." />
+                        @if (_uploadingAvatar)
+                        {
+                            <div class="upload-progress mt-2" role="status" aria-live="polite">
+                                <HxSpinner Color="ThemeColor.Primary" Size="SpinnerSize.Small" />
+                                <span>Uploading profile picture…</span>
+                            </div>
+                        }
+                    </BodyTemplate>
+                </HxCard>
+            </div>
+        </div>
+    }
+
+    @if (IsOwner)
+    {
+        <div class="row g-4 mb-4">
+            <div class="col-lg-7">
+                <HxCard CssClass="border shadow-sm">
+                    <BodyTemplate>
+                        <HxCardTitle HtmlElement="h2" CssClass="h4">Change password</HxCardTitle>
+                        @if (!string.IsNullOrWhiteSpace(_passwordMessage))
+                        {
+                            <HxAlert Color="ThemeColor.Success">@_passwordMessage</HxAlert>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(_passwordError))
+                        {
+                            <HxAlert Color="ThemeColor.Danger">@_passwordError</HxAlert>
+                        }
+                        <EditForm Model="_password" OnValidSubmit="ChangePasswordAsync">
+                            <DataAnnotationsValidator />
+                            <HxInputText Label="Current password" Type="InputType.Password"
+                                         CssClass="mb-3" @bind-Value="_password.CurrentPassword" />
+                            <HxInputText Label="New password" Type="InputType.Password"
+                                         CssClass="mb-3" @bind-Value="_password.NewPassword" />
+                            <HxInputText Label="Confirm new password" Type="InputType.Password"
+                                         CssClass="mb-3" @bind-Value="_password.ConfirmPassword" />
+                            <ValidationSummary />
+                            <HxSubmit Color="ThemeColor.Primary" Text="Change password"
+                                      Enabled="@(!_changingPassword)" />
+                        </EditForm>
+                    </BodyTemplate>
+                </HxCard>
+            </div>
+        </div>
+    }
+
     <div class="row g-4">
         <div class="col-lg-7">
-            <HxCard CssClass="border-0 shadow-sm" BodyCssClass="p-4">
-                <BodyTemplate>
-                    <HxCardTitle HtmlElement="h2" CssClass="h4">Personal details</HxCardTitle>
-                    <p class="text-body-secondary">@State.CurrentUser?.Email</p>
-                    @if (!string.IsNullOrWhiteSpace(_profileMessage))
+            <h2 class="h3">Posts</h2>
+            @if (_profile.Posts.Count == 0)
+            {
+                <p class="text-body-secondary">No posts yet.</p>
+            }
+            else
+            {
+                <div class="vstack gap-3 mb-4">
+                    @foreach (var post in _profile.Posts)
                     {
-                        <HxAlert Color="ThemeColor.Success">@_profileMessage</HxAlert>
+                        <HxCard>
+                            <BodyTemplate>
+                                <div class="small text-body-secondary">@post.Year @post.Make @post.Model · @post.CreatedAt.LocalDateTime</div>
+                                <h3 class="h5 mt-1">
+                                    <HxNavLink Href="@($"/posts/{post.Id}")" CssClass="p-0">@post.Title</HxNavLink>
+                                </h3>
+                                <p class="post-excerpt mb-0">@post.Body</p>
+                            </BodyTemplate>
+                        </HxCard>
                     }
-                    @if (!string.IsNullOrWhiteSpace(_profileError))
+                </div>
+            }
+
+            <h2 class="h3">Comments</h2>
+            @if (_profile.Comments.Count == 0)
+            {
+                <p class="text-body-secondary">No comments yet.</p>
+            }
+            else
+            {
+                <div class="vstack gap-3">
+                    @foreach (var comment in _profile.Comments)
                     {
-                        <HxAlert Color="ThemeColor.Danger">@_profileError</HxAlert>
+                        <HxCard>
+                            <BodyTemplate>
+                                <div class="small text-body-secondary">@comment.CreatedAt.LocalDateTime</div>
+                                <div class="mb-2">@comment.Body</div>
+                                <HxNavLink Href="@($"/posts/{comment.PostId}")" CssClass="d-inline p-0">On @comment.PostTitle</HxNavLink>
+                            </BodyTemplate>
+                        </HxCard>
                     }
-                    <EditForm Model="_profile" OnValidSubmit="SaveProfileAsync">
-                        <DataAnnotationsValidator />
-                        <HxInputText Label="Name" CssClass="mb-3" @bind-Value="_profile.DisplayName" />
-                        <HxInputTextArea Label="Bio" rows="5" @bind-Value="_profile.Bio" />
-                        <div class="form-text mb-3">Up to 500 characters.</div>
-                        <ValidationSummary />
-                        <HxSubmit Color="ThemeColor.Primary" Text="Save profile"
-                                  Enabled="@(!_savingProfile)" />
-                    </EditForm>
-                </BodyTemplate>
-            </HxCard>
+                </div>
+            }
         </div>
         <div class="col-lg-5">
-            <HxCard CssClass="border-0 shadow-sm" BodyCssClass="p-4">
-                <BodyTemplate>
-                    <HxCardTitle HtmlElement="h2" CssClass="h4">Change password</HxCardTitle>
-                    @if (!string.IsNullOrWhiteSpace(_passwordMessage))
+            <div class="d-flex align-items-center justify-content-between">
+                <h2 class="h3">Garage</h2>
+            </div>
+            @if (IsOwner)
+            {
+                <HxAutosuggest Placeholder="Honda Civic 2026"
+                               TItem="CarSearchResponse" TValue="CarSearchResponse"
+                               @bind-Value="_garageSelection"
+                               DataProvider="SuggestCarsAsync"
+                               TextSelector="CarLabel"
+                               ItemFromValueResolver="car => Task.FromResult(car)" MinimumLength="3" />
+                <HxButton CssClass="mt-2 mb-3" Text="Add to garage" Color="ThemeColor.Primary"
+                          Spinner="_saving"
+                          Enabled="@(_garageSelection is not null && !_saving)" OnClick="AddGarageCarAsync" />
+            }
+            @if (_profile.Garage.Count == 0)
+            {
+                <div class="empty-state rounded-3 p-4 text-center">The garage is empty.</div>
+            }
+            else
+            {
+                <div class="vstack gap-3">
+                    @foreach (var car in _profile.Garage)
                     {
-                        <HxAlert Color="ThemeColor.Success">@_passwordMessage</HxAlert>
+                        <HxCard>
+                            <BodyTemplate>
+                                <HxNavLink Href="@GetVehicleDiscussionsUrl(car)"
+                                           CssClass="garage-car-link">
+                                    <img class="post-photo"
+                                         src="@Api.ResolveApiUrl(car.PhotoUrl)"
+                                         alt="@CarLabel(car.Make, car.Model, car.Year)"
+                                         loading="lazy" decoding="async" />
+                                    <strong>@car.Year @car.Make @car.Model</strong>
+                                </HxNavLink>
+                                <div class="garage-card-body">
+                                    @if (IsOwner)
+                                    {
+                                        <div class="garage-card-controls">
+                                            <HxInputFile Label="Custom photo"
+                                                         CssClass="garage-photo-input"
+                                                         Accept="@ImageUploadLimits.AcceptedTypes"
+                                                         MaxFileSize="@ImageUploadLimits.MaxFileBytes"
+                                                         Enabled="@(_uploadingCarId != car.Id)"
+                                                         OnChange="args => UploadGaragePhotoAsync(car.Id, args)" />
+                                            @if (_uploadingCarId == car.Id)
+                                            {
+                                                <div class="upload-progress" role="status" aria-live="polite">
+                                                    <HxSpinner Color="ThemeColor.Primary" Size="SpinnerSize.Small" />
+                                                    <span>Uploading photo…</span>
+                                                </div>
+                                            }
+                                            <div class="garage-card-buttons">
+                                                @if (car.HasCustomPhoto)
+                                                {
+                                                    <HxButton Text="Use catalog photo" Color="ThemeColor.Secondary"
+                                                              Outline="true" Size="ButtonSize.Small"
+                                                              OnClick="() => DeleteGaragePhotoAsync(car.Id)" />
+                                                }
+                                                <HxButton Text="Remove car" Icon="BootstrapIcon.Trash"
+                                                          Color="ThemeColor.Danger" Outline="true"
+                                                          Size="ButtonSize.Small"
+                                                          OnClick="() => DeleteGarageCarAsync(car.Id)" />
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            </BodyTemplate>
+                        </HxCard>
                     }
-                    @if (!string.IsNullOrWhiteSpace(_passwordError))
-                    {
-                        <HxAlert Color="ThemeColor.Danger">@_passwordError</HxAlert>
-                    }
-                    <EditForm Model="_password" OnValidSubmit="ChangePasswordAsync">
-                        <DataAnnotationsValidator />
-                        <HxInputText Label="Current password" Type="InputType.Password"
-                                     CssClass="mb-3" @bind-Value="_password.CurrentPassword" />
-                        <HxInputText Label="New password" Type="InputType.Password"
-                                     CssClass="mb-3" @bind-Value="_password.NewPassword" />
-                        <HxInputText Label="Confirm new password" Type="InputType.Password"
-                                     CssClass="mb-3" @bind-Value="_password.ConfirmPassword" />
-                        <ValidationSummary />
-                        <HxSubmit Color="ThemeColor.Primary" Text="Change password"
-                                  Enabled="@(!_changingPassword)" />
-                    </EditForm>
-                </BodyTemplate>
-            </HxCard>
+                </div>
+            }
         </div>
     </div>
 }
 
 @code {
-    private ProfileEditor _profile = new();
+    [Parameter] public Guid Id { get; set; }
+    private UserProfileResponse? _profile;
+    private CarSearchResponse? _garageSelection;
     private PasswordEditor _password = new();
     private bool _loading = true;
+    private bool _saving;
     private bool _savingProfile;
     private bool _changingPassword;
-    private string? _loadError;
-    private string? _profileMessage;
-    private string? _profileError;
+    private bool _uploadingAvatar;
+    private Guid? _uploadingCarId;
+    private string? _error;
+    private string? _message;
     private string? _passwordMessage;
     private string? _passwordError;
+    private ProfileEditor _profileEditor = new();
 
-    protected override async Task OnInitializedAsync()
+    private bool IsOwner => State.CurrentUser?.Id == Id;
+
+    protected override async Task OnParametersSetAsync()
     {
+        _loading = true;
+        _profile = null;
+        _error = null;
+        _message = null;
         try
         {
             await State.InitializeAsync();
-            if (State.CurrentUser is not { } user)
+            if (Id == Guid.Empty)
             {
-                Navigation.NavigateTo("/account");
-                return;
+                if (State.CurrentUser is not { } currentUser)
+                {
+                    Navigation.NavigateTo("/account");
+                    return;
+                }
+
+                Id = currentUser.Id;
             }
 
-            _profile = new ProfileEditor
+            _profile = await Api.GetUserProfileAsync(Id);
+            if (_profile is not null && IsOwner)
             {
-                DisplayName = user.DisplayName,
-                Bio = user.Bio
-            };
+                _profileEditor = new()
+                {
+                    DisplayName = _profile.DisplayName,
+                    Bio = _profile.Bio
+                };
+            }
         }
         catch (Exception ex)
         {
-            _loadError = ex.Message;
+            _error = ex.Message;
         }
         finally
         {
@@ -112,31 +306,168 @@ else if (State.CurrentUser is not null)
         }
     }
 
+    private async Task<AutosuggestDataProviderResult<CarSearchResponse>> SuggestCarsAsync(
+        AutosuggestDataProviderRequest request) =>
+        new() { Data = request.UserInput.Trim().Length < 3
+            ? []
+            : await Api.QuickSearchCarsAsync(request.UserInput) };
+
+    private static string CarLabel(CarSearchResponse car) =>
+        $"{car.Make} {car.Model} {car.Year}";
+
+    private static string CarLabel(string make, string model, int year) =>
+        $"{year} {make} {model}";
+
+    private async Task AddGarageCarAsync()
+    {
+        if (_garageSelection is null || _profile is null)
+        {
+            return;
+        }
+        _saving = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            var car = await Api.AddGarageCarAsync(new AddGarageCarRequest
+            {
+                Make = _garageSelection.Make,
+                Model = _garageSelection.Model,
+                Year = _garageSelection.Year
+            });
+            _profile = _profile with { Garage = _profile.Garage.Prepend(car).ToArray() };
+            _garageSelection = null;
+            _message = $"{car.Year} {car.Make} {car.Model} was added to your garage.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task DeleteGarageCarAsync(Guid carId)
+    {
+        _error = null;
+        _message = null;
+        try
+        {
+            await Api.DeleteGarageCarAsync(carId);
+            if (_profile is not null)
+            {
+                _profile = _profile with { Garage = _profile.Garage.Where(car => car.Id != carId).ToArray() };
+            }
+            _message = "The car was removed from your garage.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task UploadGaragePhotoAsync(
+        Guid carId, InputFileChangeEventArgs args)
+    {
+        _uploadingCarId = carId;
+        _error = null;
+        _message = null;
+        try
+        {
+            await using var stream = args.File.OpenReadStream(ImageUploadLimits.MaxFileBytes);
+            await Api.UploadGaragePhotoAsync(
+                carId, stream, args.File.Name, args.File.ContentType);
+            _profile = await Api.GetUserProfileAsync(Id);
+            _message = "Garage photo updated.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _uploadingCarId = null;
+        }
+    }
+
+    private async Task DeleteGaragePhotoAsync(Guid carId)
+    {
+        _error = null;
+        _message = null;
+        try
+        {
+            await Api.DeleteGaragePhotoAsync(carId);
+            _profile = await Api.GetUserProfileAsync(Id);
+            _message = "Catalog photo restored.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task UploadAvatarAsync(InputFileChangeEventArgs args)
+    {
+        _uploadingAvatar = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            await using var stream = args.File.OpenReadStream(ImageUploadLimits.MaxFileBytes);
+            await Api.UploadAvatarAsync(stream, args.File.Name, args.File.ContentType);
+            if (_profile is not null)
+            {
+                var avatarUrl = $"/api/users/{Id}/avatar?v={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                _profile = _profile with { AvatarUrl = avatarUrl };
+                if (State.CurrentUser is { } currentUser)
+                {
+                    State.UpdateCurrentUser(currentUser with { AvatarUrl = avatarUrl });
+                }
+            }
+            _message = "Profile picture updated.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _uploadingAvatar = false;
+        }
+    }
+
     private async Task SaveProfileAsync()
     {
-        if (_savingProfile)
+        if (_savingProfile || _profile is null)
         {
             return;
         }
 
         _savingProfile = true;
-        _profileMessage = null;
-        _profileError = null;
+        _error = null;
+        _message = null;
         try
         {
-            var user = await Api.UpdateProfileAsync(new UpdateProfileRequest
+            _profile = await Api.UpdateProfileAsync(new UpdateProfileRequest
             {
-                DisplayName = _profile.DisplayName,
-                Bio = _profile.Bio
+                DisplayName = _profileEditor.DisplayName,
+                Bio = _profileEditor.Bio
             });
-            State.UpdateCurrentUser(user);
-            _profile.DisplayName = user.DisplayName;
-            _profile.Bio = user.Bio;
-            _profileMessage = "Your profile has been updated.";
+            if (State.CurrentUser is { } currentUser)
+            {
+                State.UpdateCurrentUser(currentUser with
+                {
+                    DisplayName = _profile.DisplayName,
+                    Bio = _profile.Bio
+                });
+            }
+            _message = "Profile updated.";
         }
         catch (Exception ex)
         {
-            _profileError = ex.Message;
+            _error = ex.Message;
         }
         finally
         {
@@ -201,4 +532,8 @@ else if (State.CurrentUser is not null)
         [Required]
         public string ConfirmPassword { get; set; } = "";
     }
+
+    private static string GetVehicleDiscussionsUrl(GarageCarResponse car) =>
+        $"/?make={Uri.EscapeDataString(car.Make)}" +
+        $"&model={Uri.EscapeDataString(car.Model)}&year={car.Year}";
 }

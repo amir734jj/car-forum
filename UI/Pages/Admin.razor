@@ -1,10 +1,18 @@
 @page "/admin"
 @inject ForumApiClient Api
 @inject ForumAppState State
+@inject IJSRuntime JS
 
 <PageTitle>Administration</PageTitle>
+<SeoHead Title="Administration | Car Forum"
+         Description="Car Forum administration."
+         Robots="noindex, nofollow" />
 
-@if (State.CurrentUser?.IsAdmin != true)
+@if (!State.Loaded)
+{
+    <div class="text-center py-5"><HxSpinner Color="ThemeColor.Primary" /></div>
+}
+else if (State.CurrentUser?.IsAdmin != true)
 {
     <HxAlert Color="ThemeColor.Warning">Administrator access is required.</HxAlert>
 }
@@ -18,18 +26,47 @@ else
 
     <div class="row g-4">
         <div class="col-lg-5">
-            <HxCard CssClass="border-0 shadow-sm">
+            <HxCard CssClass="border shadow-sm">
                 <BodyTemplate>
                     <HxCardTitle HtmlElement="h2" CssClass="h4">Global configuration</HxCardTitle>
-                    <HxInputText Label="Auto.dev API key" Type="InputType.Password"
-                                 @bind-Value="_config.AutoDevApiKey" />
+                    <label class="form-label" for="car-images-api-key">CarImages API key</label>
+                    <div class="input-group">
+                        <input id="car-images-api-key" class="form-control"
+                               type="@(_showCarImagesApiKey ? "text" : "password")"
+                               @bind="_config.CarImagesApiKey" />
+                        <button type="button" class="btn btn-outline-secondary"
+                                aria-label="@(_showCarImagesApiKey ? "Hide CarImages API key" : "Show CarImages API key")"
+                                @onclick="() => _showCarImagesApiKey = !_showCarImagesApiKey">
+                            @(_showCarImagesApiKey ? "Hide" : "Show")
+                        </button>
+                    </div>
+                    <label class="form-label mt-3" for="auto-dev-api-key">Auto.dev API key (fallback)</label>
+                    <div class="input-group">
+                        <input id="auto-dev-api-key" class="form-control"
+                               type="@(_showAutoDevApiKey ? "text" : "password")"
+                               @bind="_config.AutoDevApiKey" />
+                        <button type="button" class="btn btn-outline-secondary"
+                                aria-label="@(_showAutoDevApiKey ? "Hide Auto.dev API key" : "Show Auto.dev API key")"
+                                @onclick="() => _showAutoDevApiKey = !_showAutoDevApiKey">
+                            @(_showAutoDevApiKey ? "Hide" : "Show")
+                        </button>
+                    </div>
+                    <label class="form-label mt-3" for="site-theme-select">Site theme</label>
+                    <select id="site-theme-select" class="form-select"
+                            value="@_config.Theme" @onchange="PreviewThemeAsync">
+                        @foreach (var theme in SiteThemes.All)
+                        {
+                            <option value="@theme.Key">@theme.Value</option>
+                        }
+                    </select>
+                    <div class="form-text">Changing the dropdown previews the theme. Save to apply it for everyone.</div>
                     <HxButton CssClass="mt-3" Color="ThemeColor.Primary" Text="Save configuration"
                               OnClick="SaveConfigAsync" Enabled="!_saving" />
                 </BodyTemplate>
             </HxCard>
         </div>
         <div class="col-lg-7">
-            <HxCard CssClass="border-0 shadow-sm">
+            <HxCard CssClass="border shadow-sm">
                 <BodyTemplate>
                     <HxCardTitle HtmlElement="h2" CssClass="h4">Users</HxCardTitle>
                     <HxGrid @key="_users" TItem="AdminUserResponse" DataProvider="GetUsersAsync"
@@ -43,11 +80,18 @@ else
                             <HxGridColumn ItemCssClass="text-end">
                                 <ItemTemplate Context="user">
                                     <div class="d-flex justify-content-end gap-2">
-                                        <HxButton Text="@(user.IsAdmin ? "Demote" : "Promote")"
-                                                  Outline="true" Color="ThemeColor.Secondary"
-                                                  Size="ButtonSize.Small"
-                                                  Enabled="@(_updatingUserId is null)"
-                                                  OnClick="() => ToggleRoleAsync(user)" />
+                                        @if (user.Id == State.CurrentUser?.Id)
+                                        {
+                                            <HxBadge Color="ThemeColor.Secondary">Current user</HxBadge>
+                                        }
+                                        else
+                                        {
+                                            <HxButton Text="@(user.IsAdmin ? "Demote" : "Promote")"
+                                                      Outline="true" Color="ThemeColor.Secondary"
+                                                      Size="ButtonSize.Small"
+                                                      Enabled="@(_updatingUserId is null)"
+                                                      OnClick="() => ToggleRoleAsync(user)" />
+                                        }
                                         <HxButton Text="@(user.IsDisabled ? "Enable" : "Disable")"
                                                   Outline="true"
                                                   Color="@(user.IsDisabled ? ThemeColor.Success : ThemeColor.Danger)"
@@ -73,15 +117,26 @@ else
     private bool _success;
     private bool _saving;
     private Guid? _updatingUserId;
-
+    private bool _showCarImagesApiKey;
+    private bool _showAutoDevApiKey;
     private Task<GridDataProviderResult<AdminUserResponse>> GetUsersAsync(
         GridDataProviderRequest<AdminUserResponse> request) =>
         Task.FromResult(request.ApplyTo(_users));
 
     protected override async Task OnInitializedAsync()
     {
-        await State.InitializeAsync();
-        await LoadAsync();
+        try
+        {
+            await State.InitializeAsync();
+            await LoadAsync();
+        }
+        catch (Refit.ApiException exception) when (
+            exception.StatusCode is System.Net.HttpStatusCode.Unauthorized or
+                System.Net.HttpStatusCode.Forbidden)
+        {
+            _message = "Your session is not authorized to use this page. Sign in again with an administrator account.";
+            _success = false;
+        }
     }
 
     private async Task LoadAsync()
@@ -93,6 +148,29 @@ else
 
         _config = await Api.GetGlobalConfigAsync();
         _users = await Api.GetAdminUsersAsync();
+        try
+        {
+            await JS.InvokeVoidAsync("carForumTheme.apply", _config.Theme);
+        }
+        catch (JSException ex)
+        {
+            _message = $"Unable to apply the saved theme: {ex.Message}";
+            _success = false;
+        }
+    }
+
+    private async Task PreviewThemeAsync(ChangeEventArgs args)
+    {
+        try
+        {
+            _config.Theme = args.Value?.ToString() ?? SiteThemes.Default;
+            await JS.InvokeVoidAsync("carForumTheme.apply", _config.Theme);
+        }
+        catch (JSException ex)
+        {
+            _message = $"Unable to preview the theme: {ex.Message}";
+            _success = false;
+        }
     }
 
     private async Task SaveConfigAsync()
@@ -102,6 +180,16 @@ else
         {
             await Api.SaveGlobalConfigAsync(_config);
             _config = await Api.GetGlobalConfigAsync();
+            try
+            {
+                await JS.InvokeVoidAsync("carForumTheme.apply", _config.Theme);
+            }
+            catch (JSException ex)
+            {
+                _message = $"Configuration saved, but the theme could not be applied: {ex.Message}";
+                _success = false;
+                return;
+            }
             _message = "Configuration saved.";
             _success = true;
         }
@@ -120,6 +208,13 @@ else
     {
         if (_updatingUserId is not null)
         {
+            return;
+        }
+
+        if (user.Id == State.CurrentUser?.Id)
+        {
+            _message = "You cannot change your own role.";
+            _success = false;
             return;
         }
 

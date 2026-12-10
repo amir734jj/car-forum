@@ -16,17 +16,28 @@
     {
         <HxAlert CssClass="mt-2" Color="ThemeColor.Danger">@_error</HxAlert>
     }
-    @if (_selectedCount > 0 || !string.IsNullOrWhiteSpace(_error))
+    @if (_selectedCount > 0 || !string.IsNullOrWhiteSpace(_error) || _uploading)
     {
-        <HxButton Text="Clear selection" CssClass="mt-2" Outline="true" Size="ButtonSize.Small"
-                  Color="ThemeColor.Secondary" OnClick="ClearSelectionAsync"
-                  Enabled="@(!Disabled && !_uploading)" />
+        <div class="upload-actions">
+            @if (_selectedCount > 0 || !string.IsNullOrWhiteSpace(_error))
+            {
+            <HxButton Text="Clear selection" Outline="true" Size="ButtonSize.Small"
+                      Color="ThemeColor.Secondary" OnClick="ClearSelectionAsync"
+                      Enabled="@(!Disabled && !_uploading)" />
+            }
+            @if (_uploading)
+            {
+                <div class="upload-progress" role="status" aria-live="polite">
+                    <HxSpinner Color="ThemeColor.Primary" Size="SpinnerSize.Small" />
+                    <span>Uploading photos…</span>
+                </div>
+            }
+        </div>
     }
-    @if (_uploading)
+    @if (_images.Count > 0)
     {
-        <HxSpinner Color="ThemeColor.Primary" />
+        <ImageGallery Images="_images" OnRemove="RemoveImage" Disabled="@(Disabled || _uploading)" />
     }
-    <ImageGallery Images="_images" OnRemove="RemoveImage" Disabled="@(Disabled || _uploading)" />
 </div>
 
 @code {

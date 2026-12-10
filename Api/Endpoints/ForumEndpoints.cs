@@ -7,9 +7,9 @@ using Models.Entities;
 
 namespace Api.Endpoints;
 
-public static class ForumEndpoints
+internal static class ForumEndpoints
 {
-    public static void MapForumEndpoints(IEndpointRouteBuilder app)
+    internal static void MapForumEndpoints(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/posts").WithTags("Forum");
 
@@ -17,20 +17,28 @@ public static class ForumEndpoints
             string? make,
             string? model,
             int? year,
+            HttpContext context,
+            UserManager<ApplicationUser> users,
             IForumService forum,
             CancellationToken cancellationToken) =>
-            TypedResults.Ok(await forum.GetPostsAsync(
-                make, model, year, cancellationToken)))
+        {
+            var user = await users.GetUserAsync(context.User);
+            return TypedResults.Ok(await forum.GetPostsAsync(
+                make, model, year, user?.Id, cancellationToken));
+        })
             .AllowAnonymous()
             .WithSummary("List forum posts");
 
         group.MapGet("/{id:guid}", async Task<Results<
                 Ok<PostDetailsResponse>, NotFound>> (
             Guid id,
+                HttpContext context,
+                UserManager<ApplicationUser> users,
             IForumService forum,
             CancellationToken cancellationToken) =>
         {
-            var post = await forum.GetPostAsync(id, cancellationToken);
+                var user = await users.GetUserAsync(context.User);
+                var post = await forum.GetPostAsync(id, user?.Id, cancellationToken);
             return post is null ? TypedResults.NotFound() : TypedResults.Ok(post);
         }).AllowAnonymous().WithSummary("Get a post and comments");
 
@@ -95,5 +103,64 @@ public static class ForumEndpoints
             }
         }).RequireAuthorization()
           .WithSummary("Add a comment");
+
+        group.MapPost("/{id:guid}/likes", async Task<Results<
+                Ok<LikeResponse>, NotFound, BadRequest<string>, UnauthorizedHttpResult>> (
+            Guid id,
+            HttpContext context,
+            UserManager<ApplicationUser> users,
+            IForumService forum,
+            CancellationToken cancellationToken) =>
+        {
+            var user = await users.GetUserAsync(context.User);
+            if (user is null)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            try
+            {
+                var result = await forum.TogglePostLikeAsync(id, user.Id, cancellationToken);
+                return result is null
+                    ? TypedResults.NotFound()
+                    : TypedResults.Ok(result);
+            }
+            catch (InvalidOperationException exception)
+            {
+                return TypedResults.BadRequest(exception.Message);
+            }
+        }).RequireAuthorization()
+          .WithSummary("Toggle a like on a post");
+
+        group.MapPost("/{postId:guid}/comments/{commentId:guid}/likes",
+            async Task<Results<
+                Ok<LikeResponse>, NotFound, BadRequest<string>, UnauthorizedHttpResult>> (
+            Guid postId,
+            Guid commentId,
+            HttpContext context,
+            UserManager<ApplicationUser> users,
+            IForumService forum,
+            CancellationToken cancellationToken) =>
+        {
+            var user = await users.GetUserAsync(context.User);
+            if (user is null)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            try
+            {
+                var result = await forum.ToggleCommentLikeAsync(
+                    postId, commentId, user.Id, cancellationToken);
+                return result is null
+                    ? TypedResults.NotFound()
+                    : TypedResults.Ok(result);
+            }
+            catch (InvalidOperationException exception)
+            {
+                return TypedResults.BadRequest(exception.Message);
+            }
+        }).RequireAuthorization()
+          .WithSummary("Toggle a like on a comment");
     }
 }

@@ -1,5 +1,5 @@
 (() => {
-    const preferences = ["system", "light", "dark"];
+    const preferences = ["light", "dark", "system"];
     const systemPreference = window.matchMedia("(prefers-color-scheme: dark)");
     let preference = "system";
 

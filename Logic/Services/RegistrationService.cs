@@ -1,24 +1,21 @@
 using Models;
 using Npgsql;
 using Data;
-using Data.Extensions;
 using Logic.DependencyInjection;
 using Shared;
 using Logic.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Models.Entities;
 using SqlQueryBuilderAot.Enums;
-using SqlQueryBuilderAot.Rendering.Plans;
 
 namespace Logic.Services;
 
-public sealed class RegistrationService(
+internal sealed class RegistrationService(
     DatabaseContext database,
     ILookupNormalizer normalizer,
     IPasswordHasher<ApplicationUser> passwordHasher,
     RoleManager<ApplicationRole> roleManager,
-    SqlQueryPipeline pipeline,
-    IRegistrationCoordinator coordinator) : IRegistrationService, IApplicationScoped
+    UserManager<ApplicationUser> userManager) : IRegistrationService, IApplicationScoped
 {
     public async Task<(ApplicationUser? User, string? Error)> RegisterAsync(
         RegisterRequest request, CancellationToken cancellationToken)
@@ -36,6 +33,16 @@ public sealed class RegistrationService(
             DisplayName = request.DisplayName.Trim(),
             CreatedAt = DateTimeOffset.UtcNow
         };
+
+        foreach (var validator in userManager.PasswordValidators)
+        {
+            var validation = await validator.ValidateAsync(userManager, user, request.Password);
+            if (!validation.Succeeded)
+            {
+                return (null, "Use at least 8 characters, including uppercase and lowercase letters and a number.");
+            }
+        }
+
         user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
 
         var roleInitializationError = await EnsureDefaultRolesAsync();
@@ -44,23 +51,18 @@ public sealed class RegistrationService(
             return (null, roleInitializationError);
         }
 
-        using var registrationLease = await coordinator.AcquireAsync(cancellationToken);
         try
         {
             await database.ExecuteInTransactionAsync(
                 async context =>
                 {
-                    var firstUserQuery = pipeline.Build(builder =>
+                    var firstUserQuery = database.Build(builder =>
                         builder.CreateSelect<UserRow>()
                             .Select([row => row.Id]).Limit(1));
-                    var firstUser =
-                        await context.ExecuteAsync(firstUserQuery,
-                            (connection, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(
-                                firstUserQuery.Sql, firstUserQuery.ToDapperParameters(cancellationToken),
-                                transaction),
-                            cancellationToken) is null;
+                    var firstUser = await context.Query(firstUserQuery, cancellationToken)
+                        .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(sql, parameters, transaction)) is null;
 
-                    var insertUser = pipeline.Build(builder =>
+                    var insertUser = database.Build(builder =>
                         builder.CreateInsert<UserRow>()
                             .Value(row => row.Id, user.Id)
                             .Value(row => row.UserName, user.UserName)
@@ -74,12 +76,13 @@ public sealed class RegistrationService(
                             .Value(row => row.DisplayName, user.DisplayName)
                             .Value(row => row.Bio, user.Bio)
                             .Value(row => row.IsDisabled, user.IsDisabled)
+                            .Value(row => row.AvatarObjectKey, null)
                             .Value(row => row.CreatedAt, user.CreatedAt));
                     await context.ExecuteAsync(insertUser, cancellationToken);
 
                     var assignedRole =
                         firstUser ? RoleNames.Admin : RoleNames.User;
-                    var insertRole = pipeline.Build(builder =>
+                    var insertRole = database.Build(builder =>
                         builder.CreateInsert<UserRoleRow>()
                             .Value(row => row.Id, Guid.NewGuid())
                             .Value(row => row.UserId, user.Id)

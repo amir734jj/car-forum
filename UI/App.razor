@@ -1,6 +1,24 @@
 ﻿<Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
-        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)"/>
+        <ErrorBoundary @ref="_errorBoundary">
+            <ChildContent>
+                <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)"/>
+            </ChildContent>
+            <ErrorContent Context="exception">
+                <HxAlert Color="ThemeColor.Warning">
+                    Something went wrong while opening this page.
+                    <HxButton CssClass="ms-2" Size="ButtonSize.Small"
+                              Color="ThemeColor.Secondary"
+                              Text="Try again" OnClick="Recover" />
+                </HxAlert>
+            </ErrorContent>
+        </ErrorBoundary>
         <FocusOnNavigate RouteData="@routeData" Selector="h1" />
     </Found>
 </Router>
+
+@code {
+    private ErrorBoundary? _errorBoundary;
+
+    private void Recover() => _errorBoundary?.Recover();
+}

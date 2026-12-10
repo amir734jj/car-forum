@@ -10,8 +10,8 @@ namespace Logic.Services;
 
 public sealed class SpacesImageObjectStorage : IImageObjectStorage, IDisposable
 {
+    private const string BucketName = "car-forum";
     private readonly AmazonS3Client? _client;
-    private readonly string? _bucket;
 
     public bool IsConfigured => _client is not null;
 
@@ -36,32 +36,22 @@ public sealed class SpacesImageObjectStorage : IImageObjectStorage, IDisposable
             return;
         }
 
-        var bucket = uri.AbsolutePath.Trim('/');
         var serviceUrl = new UriBuilder(uri) { Path = "", Query = "", Fragment = "" }.Uri;
-        if (bucket.Length == 0 && uri.Host.EndsWith(".digitaloceanspaces.com", StringComparison.OrdinalIgnoreCase))
+        var signingRegion = configuration["SPACES_REGION"] ?? "auto";
+        if (uri.Host.EndsWith(".digitaloceanspaces.com", StringComparison.OrdinalIgnoreCase))
         {
             var parts = uri.Host[..^".digitaloceanspaces.com".Length].Split('.');
-            if (parts.Length >= 2 && parts[^1] != "cdn")
+            if (parts.Length > 0)
             {
-                bucket = string.Join(".", parts[..^1]);
-                serviceUrl = new Uri($"https://{parts[^1]}.digitaloceanspaces.com");
+                signingRegion = parts[^1];
+                serviceUrl = new Uri($"https://{signingRegion}.digitaloceanspaces.com");
             }
         }
 
-        if (bucket.Length is < 3 or > 63 ||
-            !char.IsAsciiLetterOrDigit(bucket[0]) || !char.IsAsciiLetterOrDigit(bucket[^1]) ||
-            bucket.Any(character => !char.IsAsciiLetterLower(character) &&
-                !char.IsAsciiDigit(character) && character is not '-' and not '.'))
-        {
-            logger.LogError("SPACES_ENDPOINT must include the bucket: https://bucket.region.digitaloceanspaces.com or https://region.digitaloceanspaces.com/bucket.");
-            return;
-        }
-
-        _bucket = bucket;
         _client = new AmazonS3Client(key, secret, new AmazonS3Config
         {
             ServiceURL = serviceUrl.AbsoluteUri,
-            AuthenticationRegion = "us-east-1",
+            AuthenticationRegion = signingRegion,
             ForcePathStyle = true,
             RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
             ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED
@@ -71,17 +61,25 @@ public sealed class SpacesImageObjectStorage : IImageObjectStorage, IDisposable
     public async Task UploadAsync(
         string key, Stream content, string contentType, CancellationToken cancellationToken)
     {
-        await Client.PutObjectAsync(new PutObjectRequest
+        try
         {
-            BucketName = _bucket,
-            Key = key,
-            InputStream = content,
-            ContentType = contentType,
-            AutoCloseStream = false,
-            UseChunkEncoding = false,
-            DisablePayloadSigning = true,
-            Headers = { CacheControl = "private, max-age=3600" }
-        }, cancellationToken);
+            await Client.PutObjectAsync(new PutObjectRequest
+            {
+                BucketName = BucketName,
+                Key = key,
+                InputStream = content,
+                ContentType = contentType,
+                AutoCloseStream = false,
+                UseChunkEncoding = false,
+                DisablePayloadSigning = true,
+                Headers = { CacheControl = "private, max-age=3600" }
+            }, cancellationToken);
+        }
+        catch (AmazonS3Exception exception)
+        {
+            throw new ImageObjectStorageException(
+                $"S3 upload failed with {exception.ErrorCode}.", exception);
+        }
     }
 
     public async Task<ImageContent?> OpenReadAsync(string key, CancellationToken cancellationToken)
@@ -91,7 +89,7 @@ public sealed class SpacesImageObjectStorage : IImageObjectStorage, IDisposable
         {
             response = await Client.GetObjectAsync(new GetObjectRequest
             {
-                BucketName = _bucket,
+                BucketName = BucketName,
                 Key = key
             }, cancellationToken);
         }
@@ -117,7 +115,7 @@ public sealed class SpacesImageObjectStorage : IImageObjectStorage, IDisposable
     {
         await Client.DeleteObjectAsync(new DeleteObjectRequest
         {
-            BucketName = _bucket,
+            BucketName = BucketName,
             Key = key
         }, cancellationToken);
     }
@@ -127,3 +125,6 @@ public sealed class SpacesImageObjectStorage : IImageObjectStorage, IDisposable
 
     public void Dispose() => _client?.Dispose();
 }
+
+public sealed class ImageObjectStorageException(string message, Exception innerException)
+    : Exception(message, innerException);

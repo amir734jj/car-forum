@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Shared.Attributes;
 
 namespace Shared;
 
@@ -9,6 +10,8 @@ public sealed record RegisterRequest
     public required string Email { get; init; }
 
     [Required, StringLength(100, MinimumLength = 8)]
+    [RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$",
+        ErrorMessage = "Use at least 8 characters with uppercase, lowercase, and a number.")]
     public required string Password { get; init; }
 
     [Required, StringLength(100, MinimumLength = 2)]
@@ -45,12 +48,15 @@ public sealed record ChangePasswordRequest
     public required string NewPassword { get; init; }
 }
 
-/// <summary>The signed-in user's profile.</summary>
+/// <summary>The signed-in user's profile and avatar.</summary>
 public sealed record UserResponse(
-    Guid Id, string Email, string DisplayName, string Bio, bool IsAdmin);
+    Guid Id, string Email, string DisplayName, string Bio, string AvatarUrl, bool IsAdmin);
 
 /// <summary>A signed-in user and bearer token returned by authentication endpoints.</summary>
 public sealed record AuthResponse(UserResponse User, string AccessToken);
+
+/// <summary>Describes a registration failure.</summary>
+public sealed record RegistrationErrorResponse(string? Error);
 
 /// <summary>A make and model returned by the vehicle catalog.</summary>
 public sealed record CarSearchResponse(int MakeId, string Make, int ModelId, string Model, int Year);
@@ -76,7 +82,7 @@ public sealed record CreatePostRequest
     [Required, StringLength(10000, MinimumLength = 3)]
     public required string Body { get; init; }
 
-    [Required, MaxLength(ImageUploadLimits.MaxImages)]
+    [Required, MaxArrayLength(ImageUploadLimits.MaxImages)]
     public Guid[] ImageIds { get; init; } = [];
 }
 
@@ -90,9 +96,13 @@ public sealed record PostResponse(
     string Title,
     string Body,
     string? PhotoUrl,
+    Guid AuthorId,
     string Author,
+    string AuthorAvatarUrl,
     DateTimeOffset CreatedAt,
-    int CommentCount)
+    int CommentCount,
+    int LikeCount,
+    bool IsLikedByCurrentUser)
 {
     public IReadOnlyList<ImageResponse> Images { get; init; } = [];
 }
@@ -107,11 +117,18 @@ public sealed record PostDetailsResponse(PostResponse Post, IReadOnlyList<Commen
 public sealed record CommentResponse(
     Guid Id,
     string Body,
+    Guid AuthorId,
     string Author,
-    DateTimeOffset CreatedAt)
+    string AuthorAvatarUrl,
+    DateTimeOffset CreatedAt,
+    int LikeCount,
+    bool IsLikedByCurrentUser)
 {
     public IReadOnlyList<ImageResponse> Images { get; init; } = [];
 }
+
+/// <summary>The resulting like state for a post or comment.</summary>
+public sealed record LikeResponse(bool Liked, int LikeCount);
 
 /// <summary>Payload for adding a comment.</summary>
 public sealed record CreateCommentRequest
@@ -119,7 +136,7 @@ public sealed record CreateCommentRequest
     [Required, StringLength(3000, MinimumLength = 1)]
     public required string Body { get; init; }
 
-    [Required, MaxLength(ImageUploadLimits.MaxImages)]
+    [Required, MaxArrayLength(ImageUploadLimits.MaxImages)]
     public Guid[] ImageIds { get; init; } = [];
 }
 
@@ -127,7 +144,13 @@ public sealed record CreateCommentRequest
 public sealed class GlobalConfig
 {
     [StringLength(500)]
+    public string CarImagesApiKey { get; set; } = "";
+
+    [StringLength(500)]
     public string AutoDevApiKey { get; set; } = "";
+
+    [Required, StringLength(50)]
+    public string Theme { get; set; } = SiteThemes.Default;
 }
 
 /// <summary>An account shown in the administration panel.</summary>
@@ -144,4 +167,46 @@ public sealed record UpdateUserRoleRequest
 public sealed record UpdateUserDisabledRequest
 {
     public required bool IsDisabled { get; init; }
+}
+
+/// <summary>A public user profile with forum activity and garage.</summary>
+public sealed record UserProfileResponse(
+    Guid Id,
+    string DisplayName,
+    string Bio,
+    string AvatarUrl,
+    DateTimeOffset CreatedAt,
+    IReadOnlyList<PostResponse> Posts,
+    IReadOnlyList<ProfileCommentResponse> Comments,
+    IReadOnlyList<GarageCarResponse> Garage);
+
+/// <summary>A comment shown on a user's profile with its discussion link.</summary>
+public sealed record ProfileCommentResponse(
+    Guid Id,
+    Guid PostId,
+    string PostTitle,
+    string Body,
+    DateTimeOffset CreatedAt);
+
+/// <summary>A car saved in a user's garage.</summary>
+public sealed record GarageCarResponse(
+    Guid Id, string Make, string Model, int Year, string PhotoUrl, bool HasCustomPhoto,
+    DateTimeOffset CreatedAt);
+
+/// <summary>A vehicle and the number of distinct users who have it in their garage.</summary>
+public sealed record TopGarageCarResponse(
+    string Make, string Model, int Year, string PhotoUrl, int OwnerCount,
+    int DiscussionCount);
+
+/// <summary>A car to add to the current user's garage.</summary>
+public sealed record AddGarageCarRequest
+{
+    [Required, StringLength(100)]
+    public required string Make { get; init; }
+
+    [Required, StringLength(100)]
+    public required string Model { get; init; }
+
+    [CurrentYearRange]
+    public required int Year { get; init; }
 }

@@ -1,24 +1,40 @@
 using System.Net;
 using Refit;
 using Shared;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Configuration;
+using System.Text.Json;
 
 namespace UI.Services;
 
-public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
+internal sealed class ForumApiClient(
+    IForumApi api,
+    AccessTokenStore tokens,
+    IConfiguration configuration,
+    NavigationManager navigation)
 {
     public async Task<UserResponse?> GetCurrentUserAsync(
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(await tokens.GetAsync()))
+        {
+            return null;
+        }
+
         using var response = await api.GetCurrentUserAsync(cancellationToken);
-        return response.StatusCode == HttpStatusCode.Unauthorized
-            ? null
-            : response.Content;
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            await tokens.ClearAsync();
+            return null;
+        }
+
+        return response.Content;
     }
 
-    public Task<UserResponse> UpdateProfileAsync(
+    public Task<UserResponse> UpdateAccountProfileAsync(
         UpdateProfileRequest request,
         CancellationToken cancellationToken = default) =>
-        api.UpdateProfileAsync(request, cancellationToken);
+        api.UpdateAccountProfileAsync(request, cancellationToken);
 
     public async Task<AuthResponse> ChangePasswordAsync(
         ChangePasswordRequest request,
@@ -31,9 +47,26 @@ public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
-        var response = await api.RegisterAsync(request);
-        await tokens.SetAsync(response.AccessToken);
-        return response;
+        try
+        {
+            var response = await api.RegisterAsync(request);
+            await tokens.SetAsync(response.AccessToken);
+            return response;
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Conflict &&
+                                      !string.IsNullOrWhiteSpace(ex.Content))
+        {
+            var error = JsonSerializer.Deserialize(
+                ex.Content,
+                UI.Serialization.ClientJsonContext.Default.RegistrationErrorResponse);
+            throw new InvalidOperationException(
+                error?.Error ?? "Unable to create this account.");
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
+        {
+            throw new InvalidOperationException(
+                "Check your email and password, then try again.");
+        }
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
@@ -57,9 +90,16 @@ public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
         CancellationToken cancellationToken = default) =>
         api.SearchCarsAsync(make, year, model, cancellationToken);
 
+    public Task<CarSearchResponse[]> QuickSearchCarsAsync(
+        string query, CancellationToken cancellationToken = default) =>
+        api.QuickSearchCarsAsync(query, cancellationToken);
+
     public Task<PostResponse[]> GetPostsAsync(
         string? make = null, string? model = null, int? year = null) =>
         api.GetPostsAsync(make, model, year);
+
+    public Task<TopGarageCarResponse[]> GetTopGarageCarsAsync() =>
+        api.GetTopGarageCarsAsync();
 
     public async Task<PostDetailsResponse?> GetPostAsync(Guid id)
     {
@@ -75,6 +115,12 @@ public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
     public Task<CommentResponse> AddCommentAsync(
         Guid postId, CreateCommentRequest request) =>
         api.AddCommentAsync(postId, request);
+
+    public Task<LikeResponse> TogglePostLikeAsync(Guid postId) =>
+        api.TogglePostLikeAsync(postId);
+
+    public Task<LikeResponse> ToggleCommentLikeAsync(Guid postId, Guid commentId) =>
+        api.ToggleCommentLikeAsync(postId, commentId);
 
     public Task<GlobalConfig> GetGlobalConfigAsync() =>
         api.GetGlobalConfigAsync();
@@ -115,10 +161,70 @@ public sealed class ForumApiClient(IForumApi api, AccessTokenStore tokens)
             userId, new UpdateUserDisabledRequest { IsDisabled = isDisabled });
         await response.EnsureSuccessfulAsync();
     }
+
+    public async Task<UserProfileResponse?> GetUserProfileAsync(
+        Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await api.GetUserProfileAsync(id, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        await response.EnsureSuccessfulAsync();
+        return response.Content;
+    }
+
+    public Task<GarageCarResponse> AddGarageCarAsync(AddGarageCarRequest request) =>
+        api.AddGarageCarAsync(request);
+
+    public async Task<UserProfileResponse> UpdateProfileAsync(
+        UpdateProfileRequest request, CancellationToken cancellationToken = default)
+    {
+        using var response = await api.UpdateProfileAsync(request, cancellationToken);
+        await response.EnsureSuccessfulAsync();
+        return response.Content!;
+    }
+
+    public async Task DeleteGarageCarAsync(Guid carId)
+    {
+        using var response = await api.DeleteGarageCarAsync(carId);
+        await response.EnsureSuccessfulAsync();
+    }
+
+    public async Task UploadGaragePhotoAsync(
+        Guid carId, Stream stream, string fileName, string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        var file = new StreamPart(stream, fileName, contentType);
+        using var response = await api.UploadGaragePhotoAsync(
+            carId, file, cancellationToken);
+        await response.EnsureSuccessfulAsync();
+    }
+
+    public async Task DeleteGaragePhotoAsync(Guid carId)
+    {
+        using var response = await api.DeleteGaragePhotoAsync(carId);
+        await response.EnsureSuccessfulAsync();
+    }
+
+    public async Task UploadAvatarAsync(
+        Stream stream, string fileName, string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        var file = new StreamPart(stream, fileName, contentType);
+        using var response = await api.UploadAvatarAsync(file, cancellationToken);
+        await response.EnsureSuccessfulAsync();
+    }
+
+    public string ResolveApiUrl(string url) =>
+        new Uri(new Uri(configuration["ApiBaseUrl"] ?? navigation.BaseUri), url).AbsoluteUri;
 }
 
-public sealed class ForumAppState(ForumApiClient api, AccessTokenStore tokens)
+internal sealed class ForumAppState(ForumApiClient api, AccessTokenStore tokens)
 {
+    private Task? _initialization;
+
     public UserResponse? CurrentUser { get; private set; }
     public bool Loaded { get; private set; }
 
@@ -126,11 +232,11 @@ public sealed class ForumAppState(ForumApiClient api, AccessTokenStore tokens)
 
     private bool _tokenClearSubscribed;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
     {
         if (Loaded)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         if (!_tokenClearSubscribed)
@@ -139,9 +245,21 @@ public sealed class ForumAppState(ForumApiClient api, AccessTokenStore tokens)
             _tokenClearSubscribed = true;
         }
 
-        CurrentUser = await api.GetCurrentUserAsync();
-        Loaded = true;
-        Changed?.Invoke();
+        return _initialization ??= InitializeCoreAsync();
+    }
+
+    private async Task InitializeCoreAsync()
+    {
+        try
+        {
+            CurrentUser = await api.GetCurrentUserAsync();
+        }
+        finally
+        {
+            Loaded = true;
+            _initialization = null;
+            Changed?.Invoke();
+        }
     }
 
     public async Task LoginAsync(LoginRequest request) =>
@@ -170,6 +288,7 @@ public sealed class ForumAppState(ForumApiClient api, AccessTokenStore tokens)
     {
         CurrentUser = user;
         Loaded = true;
+        _initialization = null;
         Changed?.Invoke();
     }
 }
