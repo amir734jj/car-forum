@@ -55,9 +55,12 @@ internal sealed class UserProfileService(
         var garage = (await database.Query(garageQuery, cancellationToken)
             .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<GarageCarRow>(sql, parameters, transaction))).Select(MapGarage).ToArray();
 
-        return new(
+        return new UserProfileResponse(
             user.Id, user.DisplayName, user.Bio ?? "", AvatarUrl(user.Id),
-            user.CreatedAt, posts, activity, garage);
+            user.CreatedAt, posts, activity, garage)
+        {
+            HasCustomAvatar = !string.IsNullOrWhiteSpace(user.AvatarObjectKey)
+        };
     }
 
     public async Task<UserProfileResponse?> UpdateAsync(

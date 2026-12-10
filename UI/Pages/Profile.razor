@@ -79,6 +79,13 @@ else
                                      MaxFileSize="@ImageUploadLimits.MaxFileBytes"
                                      Enabled="!_uploadingAvatar"
                                      Hint="JPEG, PNG, GIF or WebP, up to 5 MB. A generated avatar is shown until you upload one." />
+                        @if (_profile.HasCustomAvatar)
+                        {
+                            <HxButton CssClass="mt-2" Text="Use Gravatar"
+                                      Color="ThemeColor.Secondary" Outline="true"
+                                      Enabled="!_uploadingAvatar"
+                                      OnClick="DeleteAvatarAsync" />
+                        }
                         @if (_uploadingAvatar)
                         {
                             <div class="upload-progress mt-2" role="status" aria-live="polite">
@@ -226,7 +233,7 @@ else
                                             <div class="garage-card-buttons">
                                                 @if (car.HasCustomPhoto)
                                                 {
-                                                    <HxButton Text="Use catalog photo" Color="ThemeColor.Secondary"
+                                                    <HxButton Text="Revert to catalog photo" Color="ThemeColor.Secondary"
                                                               Outline="true" Size="ButtonSize.Small"
                                                               OnClick="() => DeleteGaragePhotoAsync(car.Id)" />
                                                 }
@@ -420,13 +427,50 @@ else
             if (_profile is not null)
             {
                 var avatarUrl = $"/api/users/{Id}/avatar?v={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
-                _profile = _profile with { AvatarUrl = avatarUrl };
+                _profile = _profile with
+                {
+                    AvatarUrl = avatarUrl,
+                    HasCustomAvatar = true
+                };
                 if (State.CurrentUser is { } currentUser)
                 {
                     State.UpdateCurrentUser(currentUser with { AvatarUrl = avatarUrl });
                 }
             }
             _message = "Profile picture updated.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _uploadingAvatar = false;
+        }
+    }
+
+    private async Task DeleteAvatarAsync()
+    {
+        _uploadingAvatar = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            await Api.DeleteAvatarAsync();
+            var avatarUrl = $"/api/users/{Id}/avatar?v={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+            if (_profile is not null)
+            {
+                _profile = _profile with
+                {
+                    AvatarUrl = avatarUrl,
+                    HasCustomAvatar = false
+                };
+            }
+            if (State.CurrentUser is { } currentUser)
+            {
+                State.UpdateCurrentUser(currentUser with { AvatarUrl = avatarUrl });
+            }
+            _message = "Uploaded picture removed. Gravatar is now in use.";
         }
         catch (Exception ex)
         {

@@ -117,6 +117,33 @@ internal sealed class ImageService(
             : await storage.OpenReadAsync(key, cancellationToken);
     }
 
+    public async Task<bool> DeleteAvatarAsync(
+        Guid ownerId, CancellationToken cancellationToken)
+    {
+        var select = database.Build(builder => builder.CreateSelect<UserRow>()
+            .Select([row => row.AvatarObjectKey])
+            .Where(row => row.Id, WhereOperator.Equal, ownerId));
+        var key = await database.Query(select, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) =>
+                connection.QuerySingleOrDefaultAsync<string?>(sql, parameters, transaction));
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return false;
+        }
+
+        var update = database.Build(builder => builder.CreateUpdate<UserRow>()
+            .Set(row => row.AvatarObjectKey, null)
+            .Where(row => row.Id, WhereOperator.Equal, ownerId)
+            .AndWhere(row => row.AvatarObjectKey, WhereOperator.Equal, key));
+        if (await database.ExecuteAsync(update, cancellationToken) != 1)
+        {
+            return false;
+        }
+
+        await DeleteUnreferencedObjectAsync(key);
+        return true;
+    }
+
     public async Task UploadGaragePhotoAsync(
         Guid ownerId, Guid carId, byte[] content, CancellationToken cancellationToken)
     {

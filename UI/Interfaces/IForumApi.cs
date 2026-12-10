@@ -148,4 +148,8 @@ internal interface IForumApi
     Task<IApiResponse> UploadAvatarAsync(
         [AliasAs("file")] StreamPart file,
         CancellationToken cancellationToken = default);
+
+    [Delete("/api/users/me/avatar")]
+    Task<IApiResponse> DeleteAvatarAsync(
+        CancellationToken cancellationToken = default);
 }

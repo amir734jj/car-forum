@@ -178,7 +178,10 @@ public sealed record UserProfileResponse(
     DateTimeOffset CreatedAt,
     IReadOnlyList<PostResponse> Posts,
     IReadOnlyList<ProfileCommentResponse> Comments,
-    IReadOnlyList<GarageCarResponse> Garage);
+    IReadOnlyList<GarageCarResponse> Garage)
+{
+    public bool HasCustomAvatar { get; init; }
+}
 
 /// <summary>A comment shown on a user's profile with its discussion link.</summary>
 public sealed record ProfileCommentResponse(

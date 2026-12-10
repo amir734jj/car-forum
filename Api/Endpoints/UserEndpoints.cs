@@ -169,6 +169,23 @@ internal static class UserEndpoints
             return TypedResults.NoContent();
         }).RequireAuthorization().WithSummary("Upload a profile picture");
 
+        group.MapDelete("/me/avatar", async Task<Results<
+                NoContent, UnauthorizedHttpResult>> (
+            HttpContext context,
+            UserManager<ApplicationUser> users,
+            IImageService images,
+            CancellationToken cancellationToken) =>
+        {
+            var user = await users.GetUserAsync(context.User);
+            if (user is null)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            await images.DeleteAvatarAsync(user.Id, cancellationToken);
+            return TypedResults.NoContent();
+        }).RequireAuthorization().WithSummary("Remove a profile picture and use Gravatar");
+
         group.MapPost("/me/garage", async Task<Results<
                 Created<GarageCarResponse>, UnauthorizedHttpResult>> (
             AddGarageCarRequest request,

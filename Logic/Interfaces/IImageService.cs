@@ -9,6 +9,7 @@ public interface IImageService
     Task<ImageResponse> UploadAsync(Guid ownerId, byte[] content, CancellationToken cancellationToken);
     Task UploadAvatarAsync(Guid ownerId, byte[] content, CancellationToken cancellationToken);
     Task<ImageContent?> OpenAvatarAsync(Guid userId, CancellationToken cancellationToken);
+    Task<bool> DeleteAvatarAsync(Guid ownerId, CancellationToken cancellationToken);
     Task UploadGaragePhotoAsync(
         Guid ownerId, Guid carId, byte[] content, CancellationToken cancellationToken);
     Task<ImageContent?> OpenGaragePhotoAsync(Guid carId, CancellationToken cancellationToken);

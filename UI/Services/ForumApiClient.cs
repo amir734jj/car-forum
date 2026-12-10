@@ -217,6 +217,13 @@ internal sealed class ForumApiClient(
         await response.EnsureSuccessfulAsync();
     }
 
+    public async Task DeleteAvatarAsync(
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await api.DeleteAvatarAsync(cancellationToken);
+        await response.EnsureSuccessfulAsync();
+    }
+
     public string ResolveApiUrl(string url) =>
         new Uri(new Uri(configuration["ApiBaseUrl"] ?? navigation.BaseUri), url).AbsoluteUri;
 }
