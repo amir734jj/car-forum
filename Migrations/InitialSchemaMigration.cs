@@ -32,6 +32,7 @@ internal sealed class InitialSchemaMigration(
                 .PrimaryKey(row => row.Id)
                 .Unique(row => row.NormalizedUserName)
                 .Unique(row => row.NormalizedEmail)),
+
             Database.Build(builder => builder.CreateTable<RoleRow>()
                 .IfNotExists()
                 .Column(row => row.Id, ColumnType.Guid, nullable: false)
@@ -40,6 +41,7 @@ internal sealed class InitialSchemaMigration(
                 .Column(row => row.ConcurrencyStamp, ColumnType.Text)
                 .PrimaryKey(row => row.Id)
                 .Unique(row => row.NormalizedName)),
+
             Database.Build(builder => builder.CreateTable<UserRoleRow>()
                 .IfNotExists()
                 .Column(row => row.Id, ColumnType.Guid, nullable: false)
@@ -48,6 +50,7 @@ internal sealed class InitialSchemaMigration(
                 .PrimaryKey(row => row.Id)
                 .Unique(row => row.UserId, row => row.RoleName)
                 .ForeignKey<UserRow>([row => row.UserId], [row => row.Id])),
+
             Database.Build(builder => builder.CreateTable<GlobalConfigRow>()
                 .IfNotExists()
                 .Column(row => row.Id, ColumnType.Guid, nullable: false)
@@ -56,6 +59,7 @@ internal sealed class InitialSchemaMigration(
                 .Column(row => row.UpdatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
                 .PrimaryKey(row => row.Id)
                 .Unique(row => row.Key)),
+
             Database.Build(builder => builder.CreateTable<PostRow>()
                 .IfNotExists()
                 .Column(row => row.Id, ColumnType.Guid, nullable: false)
@@ -70,6 +74,7 @@ internal sealed class InitialSchemaMigration(
                 .Column(row => row.CreatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
                 .PrimaryKey(row => row.Id)
                 .ForeignKey<UserRow>([row => row.AuthorId], [row => row.Id])),
+
             Database.Build(builder => builder.CreateTable<CommentRow>()
                 .IfNotExists()
                 .Column(row => row.Id, ColumnType.Guid, nullable: false)
@@ -80,6 +85,7 @@ internal sealed class InitialSchemaMigration(
                 .PrimaryKey(row => row.Id)
                 .ForeignKey<PostRow>([row => row.PostId], [row => row.Id])
                 .ForeignKey<UserRow>([row => row.AuthorId], [row => row.Id])),
+
             Database.Build(builder => builder.CreateTable<ImageRow>()
                 .IfNotExists()
                 .Column(row => row.Id, ColumnType.Guid, nullable: false)
@@ -94,6 +100,7 @@ internal sealed class InitialSchemaMigration(
                 .ForeignKey<UserRow>([row => row.OwnerId], [row => row.Id])
                 .ForeignKey<PostRow>([row => row.PostId], [row => row.Id])
                 .ForeignKey<CommentRow>([row => row.CommentId], [row => row.Id])),
+
             Database.Build(builder => builder.CreateTable<GarageCarRow>()
                 .IfNotExists()
                 .Column(row => row.Id, ColumnType.Guid, nullable: false)
@@ -106,6 +113,7 @@ internal sealed class InitialSchemaMigration(
                 .Column(row => row.CreatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
                 .PrimaryKey(row => row.Id)
                 .ForeignKey<UserRow>([row => row.UserId], [row => row.Id])),
+
             Database.Build(builder => builder.CreateTable<PostLikeRow>()
                 .IfNotExists()
                 .Column(row => row.Id, ColumnType.Guid, nullable: false)
@@ -116,6 +124,7 @@ internal sealed class InitialSchemaMigration(
                 .Unique(row => row.PostId, row => row.UserId)
                 .ForeignKey<PostRow>([row => row.PostId], [row => row.Id])
                 .ForeignKey<UserRow>([row => row.UserId], [row => row.Id])),
+
             Database.Build(builder => builder.CreateTable<CommentLikeRow>()
                 .IfNotExists()
                 .Column(row => row.Id, ColumnType.Guid, nullable: false)
@@ -126,34 +135,43 @@ internal sealed class InitialSchemaMigration(
                 .Unique(row => row.CommentId, row => row.UserId)
                 .ForeignKey<CommentRow>([row => row.CommentId], [row => row.Id])
                 .ForeignKey<UserRow>([row => row.UserId], [row => row.Id])),
+
             Database.Build(builder => builder.CreateIndex<ImageRow>("ix_images_post")
                 .Column(row => row.PostId)
                 .Column(row => row.CommentId)
                 .IfNotExists()),
+
             Database.Build(builder => builder.CreateIndex<ImageRow>("ix_images_comment")
                 .Column(row => row.CommentId)
                 .IfNotExists()),
+
             Database.Build(builder => builder.CreateIndex<ImageRow>("ix_images_expiry")
                 .Column(row => row.ExpiresAt)
                 .IfNotExists()),
+
             Database.Build(builder => builder.CreateIndex<PostRow>("ix_posts_car")
                 .Column(row => row.Make)
                 .Column(row => row.Model)
                 .Column(row => row.Year)
                 .Column(row => row.CreatedAt, SortDirection.Descending)
                 .IfNotExists()),
+
             Database.Build(builder => builder.CreateIndex<PostRow>("ix_posts_created_at")
                 .Column(row => row.CreatedAt, SortDirection.Descending)
                 .IfNotExists()),
+
             Database.Build(builder => builder.CreateIndex<CommentRow>("ix_comments_post")
                 .Column(row => row.PostId)
                 .Column(row => row.CreatedAt)
                 .IfNotExists()),
+
             Database.Build(builder => builder.CreateIndex<GarageCarRow>("ix_garage_cars_user")
                 .Column(row => row.UserId)
                 .Column(row => row.CreatedAt, SortDirection.Descending)
                 .IfNotExists()),
+
             SeedRole(RoleNames.User),
+
             SeedRole(RoleNames.Admin)
         ];
 
