@@ -56,7 +56,8 @@ internal sealed class UserProfileService(
             .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<GarageCarRow>(sql, parameters, transaction))).Select(MapGarage).ToArray();
 
         return new UserProfileResponse(
-            user.Id, user.DisplayName, user.Bio ?? "", AvatarUrl(user.Id),
+            user.Id, user.DisplayName, user.Bio ?? "",
+            AvatarUrls.ForUser(user.Id, user.AvatarObjectKey),
             user.CreatedAt, posts, activity, garage)
         {
             HasCustomAvatar = !string.IsNullOrWhiteSpace(user.AvatarObjectKey)
@@ -189,5 +190,4 @@ internal sealed class UserProfileService(
         return $"/api/users/garage/{row.Id}/photo?v={version}";
     }
 
-    public static string AvatarUrl(Guid userId) => $"/api/users/{userId}/avatar";
 }

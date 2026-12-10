@@ -37,8 +37,8 @@ internal static class ForumEndpoints
             IForumService forum,
             CancellationToken cancellationToken) =>
         {
-                var user = await users.GetUserAsync(context.User);
-                var post = await forum.GetPostAsync(id, user?.Id, cancellationToken);
+            var user = await users.GetUserAsync(context.User);
+            var post = await forum.GetPostAsync(id, user?.Id, cancellationToken);
             return post is null ? TypedResults.NotFound() : TypedResults.Ok(post);
         }).AllowAnonymous().WithSummary("Get a post and comments");
 

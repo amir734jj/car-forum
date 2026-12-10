@@ -76,9 +76,10 @@ internal sealed class ForumService(
         var responses = new List<CommentResponse>(comments.Count);
         foreach (var comment in comments)
         {
-            comment.Author = await GetDisplayNameAsync(comment.AuthorId, cancellationToken);
+            var author = await GetAuthorAsync(comment.AuthorId, cancellationToken);
+            comment.Author = author.DisplayName;
             responses.Add(new(comment.Id, comment.Body, comment.AuthorId, comment.Author,
-                UserProfileService.AvatarUrl(comment.AuthorId), comment.CreatedAt,
+                AvatarUrls.ForUser(comment.AuthorId, author.AvatarObjectKey), comment.CreatedAt,
                 await GetCommentLikeCountAsync(comment.Id, cancellationToken),
                 currentUserId is not null && await HasCommentLikeAsync(comment.Id, currentUserId.Value, cancellationToken))
             {
@@ -145,9 +146,11 @@ internal sealed class ForumService(
             await images.AttachAsync(context, userId, postId, id, request.ImageIds, cancellationToken);
             return result;
         }, cancellationToken);
-        comment.Author = await GetDisplayNameAsync(comment.AuthorId, cancellationToken);
+        var author = await GetAuthorAsync(comment.AuthorId, cancellationToken);
+        comment.Author = author.DisplayName;
         return new(comment.Id, comment.Body, comment.AuthorId, comment.Author,
-            UserProfileService.AvatarUrl(comment.AuthorId), comment.CreatedAt, 0, false)
+            AvatarUrls.ForUser(comment.AuthorId, author.AvatarObjectKey),
+            comment.CreatedAt, 0, false)
         {
             Images = await images.GetAsync(postId, id, cancellationToken)
         };
@@ -166,26 +169,29 @@ internal sealed class ForumService(
             return null;
         }
 
-        row.Author = await GetDisplayNameAsync(row.AuthorId, cancellationToken);
+        var author = await GetAuthorAsync(row.AuthorId, cancellationToken);
+        row.Author = author.DisplayName;
         var comments = database.Build(builder => builder.CreateSelect<CommentRow>()
             .Select([comment => comment.Id])
             .Where(comment => comment.PostId, WhereOperator.Equal, row.Id));
         row.CommentCount = (await database.Query(comments, cancellationToken)
             .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<Guid>(sql, parameters, transaction))).Count();
-        return Map(row,
+        return Map(row, AvatarUrls.ForUser(row.AuthorId, author.AvatarObjectKey),
             await GetPostLikeCountAsync(id, cancellationToken),
             currentUserId is not null && await HasPostLikeAsync(id, currentUserId.Value, cancellationToken))
-            with { Images = await images.GetAsync(id, null, cancellationToken) };
+            with
+        { Images = await images.GetAsync(id, null, cancellationToken) };
     }
 
-    private async Task<string> GetDisplayNameAsync(
+    private async Task<UserRow> GetAuthorAsync(
         Guid userId, CancellationToken cancellationToken)
     {
         var query = database.Build(builder => builder.CreateSelect<UserRow>()
-            .Select([row => row.DisplayName])
+            .Select(row => row.DisplayName, row => row.AvatarObjectKey)
             .Where(row => row.Id, WhereOperator.Equal, userId));
         return await database.Query(query, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleAsync<string>(sql, parameters, transaction));
+            .ExecuteAsync((connection, sql, parameters, transaction) =>
+                connection.QuerySingleAsync<UserRow>(sql, parameters, transaction));
     }
 
     private async Task<int> GetPostLikeCountAsync(
@@ -232,9 +238,10 @@ internal sealed class ForumService(
             .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(sql, parameters, transaction)) is not null;
     }
 
-    private static PostResponse Map(PostRow row, int likeCount, bool isLiked) =>
+    private static PostResponse Map(
+        PostRow row, string authorAvatarUrl, int likeCount, bool isLiked) =>
         new(row.Id, row.Make, row.Model, row.Year, row.Vin, row.Title, row.Body,
-            row.PhotoUrl, row.AuthorId, row.Author, UserProfileService.AvatarUrl(row.AuthorId),
+            row.PhotoUrl, row.AuthorId, row.Author, authorAvatarUrl,
             row.CreatedAt, row.CommentCount, likeCount, isLiked);
 
     public async Task<LikeResponse?> TogglePostLikeAsync(
