@@ -121,7 +121,8 @@ internal sealed class AdminService(
         return await database.ExecuteInTransactionAsync(
             async context =>
             {
-                await images.ScheduleDeletionAsync(context, postId, null, cancellationToken);
+                await images.DeleteAttachmentsAsync(
+                    context, AttachmentType.Post, [postId], cancellationToken);
                 var commentIdsQuery = database.Build(builder =>
                     builder.CreateSelect<CommentRow>()
                         .Select([row => row.Id])
@@ -130,6 +131,8 @@ internal sealed class AdminService(
                     .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<Guid>(sql, parameters, transaction))).ToArray();
                 if (commentIds.Length > 0)
                 {
+                    await images.DeleteAttachmentsAsync(
+                        context, AttachmentType.Comment, commentIds, cancellationToken);
                     var deleteCommentLikes = database.Build(builder =>
                         builder.CreateDelete<CommentLikeRow>()
                             .Where(row => row.CommentId, WhereOperator.In, commentIds));
@@ -157,7 +160,8 @@ internal sealed class AdminService(
     {
         return await database.ExecuteInTransactionAsync(async context =>
         {
-            await images.ScheduleDeletionAsync(context, null, commentId, cancellationToken);
+            await images.DeleteAttachmentsAsync(
+                context, AttachmentType.Comment, [commentId], cancellationToken);
             var deleteLikes = database.Build(builder =>
                 builder.CreateDelete<CommentLikeRow>()
                     .Where(row => row.CommentId, WhereOperator.Equal, commentId));

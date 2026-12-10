@@ -86,20 +86,15 @@ internal sealed class InitialSchemaMigration(
                 .ForeignKey<PostRow>([row => row.PostId], [row => row.Id])
                 .ForeignKey<UserRow>([row => row.AuthorId], [row => row.Id])),
 
-            Database.Build(builder => builder.CreateTable<ImageRow>()
+            Database.Build(builder => builder.CreateTable<AttachmentRow>()
                 .IfNotExists()
                 .Column(row => row.Id, ColumnType.Guid, nullable: false)
-                .Column(row => row.OwnerId, ColumnType.Guid, nullable: false)
                 .Column(row => row.ObjectKey, ColumnType.Text, nullable: false, length: 200)
-                .Column(row => row.PostId, ColumnType.Guid)
-                .Column(row => row.CommentId, ColumnType.Guid)
-                .Column(row => row.ExpiresAt, ColumnType.TimestampWithTimeZone)
+                .Column(row => row.TargetType, ColumnType.Integer, nullable: false)
+                .Column(row => row.TargetId, ColumnType.Guid, nullable: false)
                 .Column(row => row.CreatedAt, ColumnType.TimestampWithTimeZone, nullable: false)
                 .PrimaryKey(row => row.Id)
-                .Unique(row => row.ObjectKey)
-                .ForeignKey<UserRow>([row => row.OwnerId], [row => row.Id])
-                .ForeignKey<PostRow>([row => row.PostId], [row => row.Id])
-                .ForeignKey<CommentRow>([row => row.CommentId], [row => row.Id])),
+                .Unique(row => row.ObjectKey)),
 
             Database.Build(builder => builder.CreateTable<GarageCarRow>()
                 .IfNotExists()
@@ -136,19 +131,6 @@ internal sealed class InitialSchemaMigration(
                 .ForeignKey<CommentRow>([row => row.CommentId], [row => row.Id])
                 .ForeignKey<UserRow>([row => row.UserId], [row => row.Id])),
 
-            Database.Build(builder => builder.CreateIndex<ImageRow>("ix_images_post")
-                .Column(row => row.PostId)
-                .Column(row => row.CommentId)
-                .IfNotExists()),
-
-            Database.Build(builder => builder.CreateIndex<ImageRow>("ix_images_comment")
-                .Column(row => row.CommentId)
-                .IfNotExists()),
-
-            Database.Build(builder => builder.CreateIndex<ImageRow>("ix_images_expiry")
-                .Column(row => row.ExpiresAt)
-                .IfNotExists()),
-
             Database.Build(builder => builder.CreateIndex<PostRow>("ix_posts_car")
                 .Column(row => row.Make)
                 .Column(row => row.Model)
@@ -162,6 +144,12 @@ internal sealed class InitialSchemaMigration(
 
             Database.Build(builder => builder.CreateIndex<CommentRow>("ix_comments_post")
                 .Column(row => row.PostId)
+                .Column(row => row.CreatedAt)
+                .IfNotExists()),
+
+            Database.Build(builder => builder.CreateIndex<AttachmentRow>("ix_attachments_target")
+                .Column(row => row.TargetType)
+                .Column(row => row.TargetId)
                 .Column(row => row.CreatedAt)
                 .IfNotExists()),
 

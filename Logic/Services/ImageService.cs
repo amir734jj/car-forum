@@ -33,30 +33,10 @@ internal sealed class ImageService(
         }
 
         var (contentType, extension) = Identify(content);
-        var id = Guid.NewGuid();
-        var key = $"car-forum/images/{id:N}.{extension}";
-        var now = DateTimeOffset.UtcNow;
-        var query = database.Build(builder => builder.CreateInsert<ImageRow>()
-            .Value(row => row.Id, id)
-            .Value(row => row.OwnerId, ownerId)
-            .Value(row => row.ObjectKey, key)
-            .Value(row => row.ExpiresAt, now.AddDays(1))
-            .Value(row => row.CreatedAt, now));
-        await database.ExecuteAsync(query, cancellationToken);
-
+        var key = $"car-forum/images/{Guid.NewGuid():N}.{extension}";
         await using var stream = new MemoryStream(content, writable: false);
-        try
-        {
-            await storage.UploadAsync(key, stream, contentType, cancellationToken);
-        }
-        catch
-        {
-            var delete = database.Build(builder => builder.CreateDelete<ImageRow>()
-                .Where(row => row.Id, WhereOperator.Equal, id));
-            await database.ExecuteAsync(delete, CancellationToken.None);
-            throw;
-        }
-        return new(id, ImageUrl(id));
+        await storage.UploadAsync(key, stream, contentType, ownerId, cancellationToken);
+        return new(key, ImageUrl(key));
     }
 
     public async Task UploadAvatarAsync(
@@ -76,7 +56,7 @@ internal sealed class ImageService(
             .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<string?>(sql, parameters, transaction));
 
         await using var stream = new MemoryStream(content, writable: false);
-        await storage.UploadAsync(key, stream, contentType, cancellationToken);
+        await storage.UploadAsync(key, stream, contentType, ownerId, cancellationToken);
         var update = database.Build(builder => builder.CreateUpdate<UserRow>()
             .Set(row => row.AvatarObjectKey, key)
             .Where(row => row.Id, WhereOperator.Equal, ownerId));
@@ -173,7 +153,7 @@ internal sealed class ImageService(
         var (contentType, extension) = Identify(content);
         var key = $"car-forum/garage/{ownerId:N}/{carId:N}-{Guid.NewGuid():N}.{extension}";
         await using var stream = new MemoryStream(content, writable: false);
-        await storage.UploadAsync(key, stream, contentType, cancellationToken);
+        await storage.UploadAsync(key, stream, contentType, ownerId, cancellationToken);
 
         var update = database.Build(builder => builder.CreateUpdate<GarageCarRow>()
             .Set(row => row.CustomPhotoObjectKey, key)
@@ -231,95 +211,124 @@ internal sealed class ImageService(
         return true;
     }
 
-    public async Task<ImageContent?> OpenReadAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<ImageContent?> OpenReadAsync(
+        string key, CancellationToken cancellationToken)
     {
-        var query = database.Build(builder => builder.CreateSelect<ImageRow>()
-            .Select(row => row.ObjectKey, row => row.PostId, row => row.ExpiresAt)
-            .Where(row => row.Id, WhereOperator.Equal, id));
-        var row = await database.Query(query, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<ImageRow>(sql, parameters, transaction));
-        if (row is null || row.PostId is null || row.ExpiresAt is not null)
+        if (!IsImageKey(key) || !await IsAttachedAsync(key, cancellationToken))
         {
             return null;
         }
 
-        var content = await storage.OpenReadAsync(row.ObjectKey, cancellationToken);
+        var content = await storage.OpenReadAsync(key, cancellationToken);
         if (content is null)
         {
-            logger.LogWarning("The stored object for image {ImageId} is missing.", id);
+            logger.LogWarning("The stored object for image {ObjectKey} is missing.", key);
         }
         return content;
     }
 
     public async Task AttachAsync(
-        DatabaseContext context, Guid ownerId, Guid postId, Guid? commentId,
-        IReadOnlyCollection<Guid> imageIds, CancellationToken cancellationToken)
+        DatabaseContext context, Guid ownerId, AttachmentType type, Guid targetId,
+        IReadOnlyCollection<string> imageKeys,
+        CancellationToken cancellationToken)
     {
-        if (imageIds.Count > ImageUploadLimits.MaxImages ||
-            imageIds.Distinct().Count() != imageIds.Count)
+        if (imageKeys.Count > ImageUploadLimits.MaxImages ||
+            imageKeys.Distinct(StringComparer.Ordinal).Count() != imageKeys.Count)
         {
             throw new ImageValidationException("Attach at most five distinct images.");
         }
 
-        foreach (var id in imageIds)
+        var now = DateTimeOffset.UtcNow;
+        foreach (var key in imageKeys.OrderBy(key => key, StringComparer.Ordinal))
         {
-            var now = DateTimeOffset.UtcNow;
-            var query = database.Build(builder => builder.CreateUpdate<ImageRow>()
-                .Set(row => row.PostId, postId)
-                .Set(row => row.CommentId, commentId)
-                .Set(row => row.ExpiresAt, null)
-                .Where(row => row.Id, WhereOperator.Equal, id)
-                .AndWhere(row => row.OwnerId, WhereOperator.Equal, ownerId)
-                .AndWhere(row => row.ExpiresAt, WhereOperator.GreaterThan, now));
-            if (await context.ExecuteAsync(query, cancellationToken) != 1)
+            if (!IsImageKey(key))
             {
-                throw new ImageValidationException("An image is expired, already attached, or does not belong to you. Upload it again.");
+                throw new ImageValidationException("An image key is invalid. Upload the image again.");
+            }
+
+            var metadata = await storage.GetMetadataAsync(key, cancellationToken);
+            if (metadata is null || metadata.OwnerId != ownerId ||
+                metadata.UploadedAt > now || now - metadata.UploadedAt > TimeSpan.FromHours(24))
+            {
+                throw new ImageValidationException(
+                    "An image is expired or does not belong to you. Upload it again.");
+            }
+
+            var insert = database.Build(builder => builder.CreateInsert<AttachmentRow>()
+                .Value(row => row.Id, Guid.NewGuid())
+                .Value(row => row.ObjectKey, key)
+                .Value(row => row.TargetType, type)
+                .Value(row => row.TargetId, targetId)
+                .Value(row => row.CreatedAt, now)
+                .OnConflict(row => row.ObjectKey)
+                .DoNothing());
+            if (await context.ExecuteAsync(insert, cancellationToken) != 1)
+            {
+                throw new ImageValidationException(
+                    "An image is already attached. Upload it again.");
             }
         }
     }
 
     public async Task<IReadOnlyList<ImageResponse>> GetAsync(
-        Guid postId, Guid? commentId, CancellationToken cancellationToken)
+        AttachmentType type, Guid targetId, CancellationToken cancellationToken)
     {
-        var query = database.Build(builder =>
-        {
-            var select = builder.CreateSelect<ImageRow>()
-                .Select([row => row.Id])
-                .Where(row => row.PostId, WhereOperator.Equal, postId);
-            return (commentId is { } id
-                    ? select.AndWhere(row => row.CommentId, WhereOperator.Equal, id)
-                    : select.AndWhere(row => row.CommentId, WhereOperator.IsNull))
-                .OrderBy(row => row.CreatedAt);
-        });
-        var rows = await database.Query(query, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<ImageRow>(sql, parameters, transaction));
-        return rows.Select(row => new ImageResponse(row.Id, ImageUrl(row.Id))).ToArray();
+        var query = database.Build(builder => builder.CreateSelect<AttachmentRow>()
+            .Select([row => row.ObjectKey])
+            .Where(row => row.TargetType, WhereOperator.Equal, type)
+            .AndWhere(row => row.TargetId, WhereOperator.Equal, targetId)
+            .OrderBy(row => row.CreatedAt));
+        var keys = await database.Query(query, cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) =>
+                connection.QueryAsync<string>(sql, parameters, transaction));
+        return keys.Select(key => new ImageResponse(key, ImageUrl(key))).ToArray();
     }
 
-    private static string ImageUrl(Guid id) => $"/api/images/{id}";
-
-    public async Task ScheduleDeletionAsync(
-        DatabaseContext context, Guid? postId, Guid? commentId,
+    public async Task DeleteAttachmentsAsync(
+        DatabaseContext context, AttachmentType type, IReadOnlyCollection<Guid> targetIds,
         CancellationToken cancellationToken)
     {
-        if (postId.HasValue == commentId.HasValue)
+        if (targetIds.Count == 0)
         {
-            throw new ArgumentException("Specify either a discussion or a comment.");
+            return;
         }
 
-        var now = DateTimeOffset.UtcNow;
-        var query = database.Build(builder =>
-        {
-            var update = builder.CreateUpdate<ImageRow>()
-                .Set(row => row.PostId, null)
-                .Set(row => row.CommentId, null)
-                .Set(row => row.ExpiresAt, now);
-            return commentId is { } id
-                ? update.Where(row => row.CommentId, WhereOperator.Equal, id)
-                : update.Where(row => row.PostId, WhereOperator.Equal, postId);
-        });
+        var query = database.Build(builder => builder.CreateDelete<AttachmentRow>()
+            .Where(row => row.TargetType, WhereOperator.Equal, type)
+            .AndWhere(row => row.TargetId, WhereOperator.In, targetIds));
         await context.ExecuteAsync(query, cancellationToken);
     }
+
+    private static string ImageUrl(string key) =>
+        $"/api/attachments?key={Uri.EscapeDataString(key)}";
+
+    private static bool IsImageKey(string key)
+    {
+        const string prefix = "car-forum/images/";
+        if (string.IsNullOrEmpty(key) || !key.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var fileName = key[prefix.Length..];
+        var extensionIndex = fileName.IndexOf('.');
+        if (extensionIndex != 32 || fileName.IndexOf('.', extensionIndex + 1) >= 0 ||
+            !Guid.TryParseExact(fileName[..extensionIndex], "N", out _))
+        {
+            return false;
+        }
+
+        return fileName[(extensionIndex + 1)..] is "jpg" or "png" or "gif" or "webp";
+    }
+
+    private async Task<bool> IsAttachedAsync(
+        string key, CancellationToken cancellationToken) =>
+        await database.Query(database.Build(builder => builder.CreateSelect<AttachmentRow>()
+                .Select([row => row.Id])
+                .Where(row => row.ObjectKey, WhereOperator.Equal, key)
+                .Limit(1)), cancellationToken)
+            .ExecuteAsync((connection, sql, parameters, transaction) =>
+                connection.QuerySingleOrDefaultAsync<Guid?>(sql, parameters, transaction)) is not null;
 
     public async Task CleanupAsync(CancellationToken cancellationToken)
     {
@@ -328,23 +337,23 @@ internal sealed class ImageService(
             return;
         }
 
-        var now = DateTimeOffset.UtcNow;
-        var query = database.Build(builder => builder.CreateSelect<ImageRow>()
-            .Select(row => row.Id, row => row.ObjectKey)
-            .Where(row => row.ExpiresAt, WhereOperator.LessThanOrEqual, now)
-            .OrderBy(row => row.ExpiresAt)
-            .Limit(100));
-        var rows = await database.Query(query, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<ImageRow>(sql, parameters, transaction));
-        foreach (var row in rows)
+        var expirationCutoff = DateTimeOffset.UtcNow.AddHours(-25);
+        var deletedCount = 0;
+        await foreach (var image in storage.ListImagesAsync(cancellationToken))
         {
+            if (image.LastModified > expirationCutoff ||
+                await IsAttachedAsync(image.Key, cancellationToken))
+            {
+                continue;
+            }
+
             try
             {
-                await storage.DeleteAsync(row.ObjectKey, cancellationToken);
-                var delete = database.Build(builder => builder.CreateDelete<ImageRow>()
-                    .Where(image => image.Id, WhereOperator.Equal, row.Id)
-                    .AndWhere(image => image.ExpiresAt, WhereOperator.LessThanOrEqual, now));
-                await database.ExecuteAsync(delete, cancellationToken);
+                await storage.DeleteAsync(image.Key, cancellationToken);
+                if (++deletedCount == 100)
+                {
+                    break;
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -352,7 +361,7 @@ internal sealed class ImageService(
             }
             catch (Exception exception)
             {
-                logger.LogError(exception, "Unable to clean up image {ImageId}; it will be retried.", row.Id);
+                logger.LogError(exception, "Unable to clean up image {ObjectKey}; it will be retried.", image.Key);
             }
         }
     }

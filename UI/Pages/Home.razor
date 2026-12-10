@@ -250,7 +250,7 @@ else
                 Year = _selectedCar.Year,
                 Title = _post.Title,
                 Body = _post.Body,
-                ImageIds = await uploader.UploadAsync()
+                ImageKeys = await uploader.UploadAsync()
             });
             _posts = _posts.Prepend(post).ToArray();
             _post = new();

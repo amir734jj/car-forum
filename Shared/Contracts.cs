@@ -83,7 +83,7 @@ public sealed record CreatePostRequest
     public required string Body { get; init; }
 
     [Required, MaxArrayLength(ImageUploadLimits.MaxImages)]
-    public Guid[] ImageIds { get; init; } = [];
+    public string[] ImageKeys { get; init; } = [];
 }
 
 /// <summary>A post in the car forum.</summary>
@@ -108,7 +108,7 @@ public sealed record PostResponse(
 }
 
 /// <summary>An uploaded image with an application-proxied viewing URL.</summary>
-public sealed record ImageResponse(Guid Id, string Url);
+public sealed record ImageResponse(string Key, string Url);
 
 /// <summary>A post with its comments.</summary>
 public sealed record PostDetailsResponse(PostResponse Post, IReadOnlyList<CommentResponse> Comments);
@@ -137,7 +137,7 @@ public sealed record CreateCommentRequest
     public required string Body { get; init; }
 
     [Required, MaxArrayLength(ImageUploadLimits.MaxImages)]
-    public Guid[] ImageIds { get; init; } = [];
+    public string[] ImageKeys { get; init; } = [];
 }
 
 /// <summary>Application-wide configuration persisted as key/value database rows.</summary>

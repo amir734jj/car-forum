@@ -83,7 +83,7 @@ internal sealed class ForumService(
                 await GetCommentLikeCountAsync(comment.Id, cancellationToken),
                 currentUserId is not null && await HasCommentLikeAsync(comment.Id, currentUserId.Value, cancellationToken))
             {
-                Images = await images.GetAsync(id, comment.Id, cancellationToken)
+                Images = await images.GetAsync(AttachmentType.Comment, comment.Id, cancellationToken)
             });
         }
 
@@ -110,7 +110,8 @@ internal sealed class ForumService(
         await database.ExecuteInTransactionAsync(async context =>
         {
             await context.ExecuteAsync(query, cancellationToken);
-            await images.AttachAsync(context, userId, id, null, request.ImageIds, cancellationToken);
+            await images.AttachAsync(
+                context, userId, AttachmentType.Post, id, request.ImageKeys, cancellationToken);
         }, cancellationToken);
 
         return (await GetPostAsync(id, userId, cancellationToken))!.Post;
@@ -143,7 +144,8 @@ internal sealed class ForumService(
         {
             var result = await context.Query(insert, cancellationToken)
                 .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleAsync<CommentRow>(sql, parameters, transaction));
-            await images.AttachAsync(context, userId, postId, id, request.ImageIds, cancellationToken);
+            await images.AttachAsync(
+                context, userId, AttachmentType.Comment, id, request.ImageKeys, cancellationToken);
             return result;
         }, cancellationToken);
         var author = await GetAuthorAsync(comment.AuthorId, cancellationToken);
@@ -152,7 +154,7 @@ internal sealed class ForumService(
             AvatarUrls.ForUser(comment.AuthorId, author.AvatarObjectKey),
             comment.CreatedAt, 0, false)
         {
-            Images = await images.GetAsync(postId, id, cancellationToken)
+            Images = await images.GetAsync(AttachmentType.Comment, id, cancellationToken)
         };
     }
 
@@ -180,7 +182,7 @@ internal sealed class ForumService(
             await GetPostLikeCountAsync(id, cancellationToken),
             currentUserId is not null && await HasPostLikeAsync(id, currentUserId.Value, cancellationToken))
             with
-        { Images = await images.GetAsync(id, null, cancellationToken) };
+        { Images = await images.GetAsync(AttachmentType.Post, id, cancellationToken) };
     }
 
     private async Task<UserRow> GetAuthorAsync(

@@ -8,7 +8,7 @@
         @foreach (var image in Images)
         {
             var url = ResolveUrl(image.Url);
-            <div class="col-6 col-md-4" @key="image.Id">
+            <div class="col-6 col-md-4" @key="image.Key">
                 <div class="card h-100">
                     <button type="button" class="forum-attachment-button"
                             aria-label="Open attached image"
@@ -21,7 +21,7 @@
                         <div class="card-body p-2 d-flex justify-content-end">
                             <HxButton Text="Remove" Color="ThemeColor.Secondary" Outline="true"
                                       Size="ButtonSize.Small" Enabled="!Disabled"
-                                      OnClick="() => OnRemove.InvokeAsync(image.Id)" />
+                                      OnClick="() => OnRemove.InvokeAsync(image.Key)" />
                         </div>
                     }
                 </div>
@@ -45,7 +45,7 @@
 @code {
     private string? _selectedUrl;
     [Parameter] public IReadOnlyList<ImageResponse> Images { get; set; } = [];
-    [Parameter] public EventCallback<Guid> OnRemove { get; set; }
+    [Parameter] public EventCallback<string> OnRemove { get; set; }
     [Parameter] public bool Disabled { get; set; }
 
     private string ResolveUrl(string url) =>

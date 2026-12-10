@@ -39,7 +39,7 @@ internal sealed class AdminEndpointRegistrar : IEndpointRegistrar
 internal sealed class ImageEndpointRegistrar : IEndpointRegistrar
 {
     public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>
-        ImageEndpoints.MapImageEndpoints(endpoints);
+        AttachmentEndpoints.MapAttachmentEndpoints(endpoints);
 }
 
 [Endpoint]

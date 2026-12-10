@@ -245,11 +245,11 @@ else
         try
         {
             var uploader = _commentImages ?? throw new InvalidOperationException("The image uploader is not ready.");
-            var imageIds = await uploader.UploadAsync();
+            var imageKeys = await uploader.UploadAsync();
             var comment = await Api.AddCommentAsync(Id, new CreateCommentRequest
             {
                 Body = _comment.Body,
-                ImageIds = imageIds
+                ImageKeys = imageKeys
             });
             _details = _details with { Comments = _details.Comments.Append(comment).ToList() };
             _comment = new();

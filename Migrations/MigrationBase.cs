@@ -24,5 +24,6 @@ public abstract class MigrationBase
         {
             await context.ExecuteAsync(query, cancellationToken);
         }
+
     }
 }

@@ -43,7 +43,7 @@ internal static class ForumEndpoints
         }).AllowAnonymous().WithSummary("Get a post and comments");
 
         group.MapPost("", async Task<Results<
-                Created<PostResponse>, UnauthorizedHttpResult, ValidationProblem>> (
+                Created<PostResponse>, UnauthorizedHttpResult, ValidationProblem, ProblemHttpResult>> (
             CreatePostRequest request,
             HttpContext context,
             UserManager<ApplicationUser> users,
@@ -65,14 +65,18 @@ internal static class ForumEndpoints
             {
                 return TypedResults.ValidationProblem(new Dictionary<string, string[]>
                 {
-                    ["imageIds"] = [exception.Message]
+                    ["imageKeys"] = [exception.Message]
                 });
+            }
+            catch (ImageObjectStorageException)
+            {
+                return ImageStorageUnavailable();
             }
         }).RequireAuthorization()
           .WithSummary("Create a vehicle discussion");
 
         group.MapPost("/{id:guid}/comments", async Task<Results<
-                Created<CommentResponse>, NotFound, UnauthorizedHttpResult, ValidationProblem>> (
+                Created<CommentResponse>, NotFound, UnauthorizedHttpResult, ValidationProblem, ProblemHttpResult>> (
             Guid id,
             CreateCommentRequest request,
             HttpContext context,
@@ -98,8 +102,12 @@ internal static class ForumEndpoints
             {
                 return TypedResults.ValidationProblem(new Dictionary<string, string[]>
                 {
-                    ["imageIds"] = [exception.Message]
+                    ["imageKeys"] = [exception.Message]
                 });
+            }
+            catch (ImageObjectStorageException)
+            {
+                return ImageStorageUnavailable();
             }
         }).RequireAuthorization()
           .WithSummary("Add a comment");
@@ -163,4 +171,10 @@ internal static class ForumEndpoints
         }).RequireAuthorization()
           .WithSummary("Toggle a like on a comment");
     }
+
+    private static ProblemHttpResult ImageStorageUnavailable() =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Image storage is unavailable",
+            detail: "The image store could not verify uploaded images. Try again later.");
 }

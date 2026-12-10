@@ -8,12 +8,12 @@ using Shared;
 
 namespace Api.Endpoints;
 
-internal static class ImageEndpoints
+internal static class AttachmentEndpoints
 {
-    internal static void MapImageEndpoints(IEndpointRouteBuilder app)
+    internal static void MapAttachmentEndpoints(IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/images/{id:guid}", async Task<Results<PushStreamHttpResult, NotFound, ProblemHttpResult>> (
-            Guid id,
+        app.MapGet("/api/attachments", async Task<Results<PushStreamHttpResult, NotFound, ProblemHttpResult>> (
+            string key,
             HttpContext context,
             IImageService images,
             CancellationToken cancellationToken) =>
@@ -23,7 +23,7 @@ internal static class ImageEndpoints
                 return StorageUnavailable();
             }
 
-            var image = await images.OpenReadAsync(id, cancellationToken);
+            var image = await images.OpenReadAsync(key, cancellationToken);
             if (image is null)
             {
                 return TypedResults.NotFound();
@@ -37,16 +37,16 @@ internal static class ImageEndpoints
                 contentType: image.ContentType);
         })
             .AllowAnonymous()
-            .WithTags("Images")
+            .WithTags("Attachments")
             .WithSummary("View an attached forum image")
-            .WithDescription("Streams a published post or comment image through the API. Pending and deleted attachments are not publicly served. S3 URLs and credentials are never returned.");
+            .WithDescription("Streams an image attached to a post or comment through the API. Pending and deleted attachments are not publicly served. S3 credentials are never returned.");
 
-        app.MapPost("/api/images", UploadAsync)
+        app.MapPost("/api/attachments", UploadAsync)
             .RequireAuthorization()
             .Accepts<IFormFile>("multipart/form-data")
-            .WithTags("Images")
+            .WithTags("Attachments")
             .WithSummary("Upload a forum image")
-            .WithDescription("Upload one JPEG, PNG, GIF or WebP image up to 5 MB as multipart/form-data. Attach the returned ID when creating a post or comment. Unattached uploads expire after 24 hours.");
+            .WithDescription("Upload one JPEG, PNG, GIF or WebP image up to 5 MB as multipart/form-data. Attach the returned object key when creating a post or comment. Unattached uploads expire after 24 hours.");
     }
 
     private static async Task<Results<Created<ImageResponse>, UnauthorizedHttpResult, ProblemHttpResult>>
@@ -135,7 +135,7 @@ internal static class ImageEndpoints
     private static ProblemHttpResult StorageUnavailable() =>
         TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable,
             title: "Image storage is unavailable",
-            detail: "The server's SPACES environment variables are missing or invalid.");
+            detail: "The server's S3 environment variables are missing or invalid.");
 
     private static ProblemHttpResult InvalidImage(string detail) =>
         TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,

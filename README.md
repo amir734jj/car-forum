@@ -32,14 +32,15 @@ Mount `/app/data` to persist the vehicle-photo cache.
 For uploads, configure:
 
 ```text
-SPACES_ENDPOINT=https://YOUR_BUCKET.YOUR_REGION.digitaloceanspaces.com
-SPACES_KEY=YOUR_ACCESS_KEY
-SPACES_SECRET=YOUR_SECRET_KEY
-SPACES_REGION=YOUR_REGION
+S3_ENDPOINT=https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com
+S3_ACCESS_KEY=YOUR_R2_ACCESS_KEY_ID
+S3_SECRET_KEY=YOUR_R2_SECRET_ACCESS_KEY
+S3_REGION=auto
 ```
 
-Create the private `car-forum` bucket before starting the application. It only
-stores files under `images/`, `avatars/`, and `garage/`.
+Create a private `car-forum` R2 bucket and an S3 API token with read/write
+access to it before starting the application. The bucket stores files under
+`images/`, `avatars/`, and `garage/`.
 
 Car image API keys can be entered on the **Admin** page and are stored in
 PostgreSQL.

@@ -52,7 +52,7 @@
     private string? _error;
 
     private string UploadUrl =>
-        new Uri(new Uri(Configuration["ApiBaseUrl"] ?? Navigation.BaseUri), "/api/images").AbsoluteUri;
+        new Uri(new Uri(Configuration["ApiBaseUrl"] ?? Navigation.BaseUri), "/api/attachments").AbsoluteUri;
 
     private void FilesChanged(InputFileChangeEventArgs args)
     {
@@ -64,7 +64,7 @@
         _error = SelectionError();
     }
 
-    public async Task<Guid[]> UploadAsync()
+    public async Task<string[]> UploadAsync()
     {
         if (!string.IsNullOrWhiteSpace(_error))
         {
@@ -72,7 +72,7 @@
         }
         if (_selectedCount == 0)
         {
-            return _images.Select(image => image.Id).ToArray();
+            return _images.Select(image => image.Key).ToArray();
         }
 
         var input = _input ?? throw new InvalidOperationException("The image uploader is not ready.");
@@ -101,7 +101,7 @@
                 try
                 {
                     var image = JsonSerializer.Deserialize(file.ResponseText, ClientJsonContext.Default.ImageResponse);
-                    if (image is null || image.Id == Guid.Empty || string.IsNullOrWhiteSpace(image.Url))
+                    if (image is null || string.IsNullOrWhiteSpace(image.Key) || string.IsNullOrWhiteSpace(image.Url))
                     {
                         errors.Add("The server returned an invalid image response.");
                     }
@@ -146,7 +146,7 @@
                 _error = string.Join(" ", errors.Distinct());
                 throw new InvalidOperationException(_error);
             }
-            return _images.Select(image => image.Id).ToArray();
+            return _images.Select(image => image.Key).ToArray();
         }
         finally
         {
@@ -165,9 +165,9 @@
         _error = null;
     }
 
-    private void RemoveImage(Guid id)
+    private void RemoveImage(string key)
     {
-        _images.RemoveAll(image => image.Id == id);
+        _images.RemoveAll(image => image.Key == key);
         _error = SelectionError();
     }
 
