@@ -7,6 +7,9 @@ namespace Api.Endpoints;
 
 internal static class CatalogEndpoints
 {
+    private const string MissingVehiclePhotoUrl =
+        "https://placehold.co/800x450.png?text=No+vehicle+photo";
+
     internal static void MapCatalogEndpoints(IEndpointRouteBuilder app)
     {
         app.MapGet("/api/makes", async Task<Results<
@@ -113,7 +116,7 @@ internal static class CatalogEndpoints
         }).AllowAnonymous().WithTags("Catalog").WithSummary("Quick-search a car with natural text");
 
         app.MapGet("/api/car-photos", async Task<Results<
-                PushStreamHttpResult, NotFound>> (
+                PushStreamHttpResult, RedirectHttpResult>> (
             HttpContext context,
             string make,
             string model,
@@ -124,7 +127,7 @@ internal static class CatalogEndpoints
             var photo = await photos.GetPhotoAsync(make, model, year, cancellationToken);
             if (photo is null)
             {
-                return TypedResults.NotFound();
+                return TypedResults.Redirect(MissingVehiclePhotoUrl);
             }
 
             context.Response.Headers.CacheControl = "public, max-age=86400";

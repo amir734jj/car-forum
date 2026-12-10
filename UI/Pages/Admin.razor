@@ -79,7 +79,7 @@ else
                             <HxGridColumn HeaderText="Status" ItemTextSelector="@(user => user.IsDisabled ? "Disabled" : "Active")" />
                             <HxGridColumn ItemCssClass="text-end">
                                 <ItemTemplate Context="user">
-                                    <div class="d-flex justify-content-end gap-2">
+                                    <div class="d-flex align-items-center justify-content-end gap-2">
                                         @if (user.Id == State.CurrentUser?.Id)
                                         {
                                             <HxBadge Color="ThemeColor.Secondary">Current user</HxBadge>
