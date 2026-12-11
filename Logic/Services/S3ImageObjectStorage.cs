@@ -177,8 +177,13 @@ public sealed class S3ImageObjectStorage : IImageObjectStorage, IDisposable
                 Prefix = "car-forum/images/",
                 ContinuationToken = continuationToken
             }, cancellationToken);
-            foreach (var item in response.S3Objects)
+            foreach (var item in response.S3Objects ?? [])
             {
+                if (string.IsNullOrWhiteSpace(item.Key))
+                {
+                    throw new InvalidDataException("S3 returned an image object without a key.");
+                }
+
                 yield return new ImageObjectInfo(
                     item.Key,
                     new DateTimeOffset((item.LastModified
