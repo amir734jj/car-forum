@@ -36,6 +36,26 @@ internal sealed class TopCarsService(
                 car => car.PhotoUrl,
                 car => car.OwnerCount)
             .Select<TopDiscussionRow>(discussion => discussion.DiscussionCount)
+            .SelectSubquery<PostRow>(
+                posts => posts
+                    .Join<PostLikeRow>(JoinType.Inner, (post, like) => post.Id == like.PostId)
+                    .Select(AggregateFunction.Count),
+                "post_like_count",
+                (car, post) =>
+                    car.Make == post.Make
+                    && car.Model == post.Model
+                    && car.Year == post.Year)
+            .SelectSubquery<PostRow>(
+                posts => posts
+                    .Join<CommentRow>(JoinType.Inner, (post, comment) => post.Id == comment.PostId)
+                    .Join<CommentRow, CommentLikeRow>(
+                        JoinType.Inner, (comment, like) => comment.Id == like.CommentId)
+                    .Select(AggregateFunction.Count),
+                "comment_like_count",
+                (car, post) =>
+                    car.Make == post.Make
+                    && car.Model == post.Model
+                    && car.Year == post.Year)
             .OrderByDescending(car => car.OwnerCount)
             .OrderBy(car => car.Make)
             .OrderBy(car => car.Model)
@@ -58,7 +78,8 @@ internal sealed class TopCarsService(
                     ?? $"/api/car-photos?make={Uri.EscapeDataString(car.Make)}" +
                        $"&model={Uri.EscapeDataString(car.Model)}&year={car.Year}",
                 car.OwnerCount,
-                car.DiscussionCount ?? 0))
+                car.DiscussionCount ?? 0,
+                car.PostLikeCount + car.CommentLikeCount))
             .ToArray();
     }
 }

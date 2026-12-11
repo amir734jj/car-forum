@@ -21,4 +21,10 @@ public sealed class TopGarageCarRow
 
     [UseColumnAttribute, Column("discussion_count")]
     public int? DiscussionCount { get; init; }
+
+    [UseColumnAttribute, Column("post_like_count")]
+    public int PostLikeCount { get; init; }
+
+    [UseColumnAttribute, Column("comment_like_count")]
+    public int CommentLikeCount { get; init; }
 }

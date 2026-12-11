@@ -47,6 +47,9 @@ else
                             <HxBadge Color="ThemeColor.Secondary">
                                 @car.DiscussionCount discussion@(car.DiscussionCount == 1 ? "" : "s")
                             </HxBadge>
+                            <HxBadge Color="ThemeColor.Success">
+                                @car.LikeCount like@(car.LikeCount == 1 ? "" : "s")
+                            </HxBadge>
                         </div>
                     </div>
                 </BodyTemplate>

@@ -200,10 +200,10 @@ public sealed record GarageCarResponse(
     Guid Id, string Make, string Model, int Year, string PhotoUrl, bool HasCustomPhoto,
     DateTimeOffset CreatedAt);
 
-/// <summary>A vehicle and the number of distinct users who have it in their garage.</summary>
+/// <summary>A vehicle with its owner, discussion, and combined discussion/comment like counts.</summary>
 public sealed record TopGarageCarResponse(
     string Make, string Model, int Year, string PhotoUrl, int OwnerCount,
-    int DiscussionCount);
+    int DiscussionCount, int LikeCount);
 
 /// <summary>A car to add to the current user's garage.</summary>
 public sealed record AddGarageCarRequest
