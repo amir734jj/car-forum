@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using Models.Interfaces;
 
-namespace Models.Entities;
+namespace Data.Entities;
 
 [Table("global_config")]
 public sealed class GlobalConfigRow : IEntity

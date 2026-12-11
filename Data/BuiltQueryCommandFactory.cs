@@ -42,4 +42,5 @@ public abstract class BuiltQueryCommandFactory<T> : CommandFactory<T>
         args is BuiltQueryArguments arguments
             ? arguments
             : throw new ArgumentException("Expected built query arguments.", nameof(args));
+
 }

@@ -53,14 +53,13 @@ internal sealed class RegistrationService(
 
         try
         {
-            await database.ExecuteInTransactionAsync(
+            await database.ExecuteInTransactionAsync<object?>(
                 async context =>
                 {
                     var firstUserQuery = database.Build(builder =>
                         builder.CreateSelect<UserRow>()
                             .Select([row => row.Id]).Limit(1));
-                    var firstUser = await context.Query(firstUserQuery, cancellationToken)
-                        .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(sql, parameters, transaction)) is null;
+                    var firstUser = await context.ExecuteAsync(firstUserQuery, command => command.Connection.QuerySingleOrDefaultAsync<Guid?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "RegistrationService.RegisterAsync") is null;
 
                     var insertUser = database.Build(builder =>
                         builder.CreateInsert<UserRow>()
@@ -78,7 +77,7 @@ internal sealed class RegistrationService(
                             .Value(row => row.IsDisabled, user.IsDisabled)
                             .Value(row => row.AvatarObjectKey, null)
                             .Value(row => row.CreatedAt, user.CreatedAt));
-                    await context.ExecuteAsync(insertUser, cancellationToken);
+                    await context.ExecuteAsync(insertUser, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "RegistrationService.RegisterAsync");
 
                     var assignedRole =
                         firstUser ? RoleNames.Admin : RoleNames.User;
@@ -87,9 +86,10 @@ internal sealed class RegistrationService(
                             .Value(row => row.Id, Guid.NewGuid())
                             .Value(row => row.UserId, user.Id)
                             .Value(row => row.RoleName, assignedRole));
-                    await context.ExecuteAsync(insertRole, cancellationToken);
+                    await context.ExecuteAsync(insertRole, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "RegistrationService.RegisterAsync");
+                    return null;
                 },
-                cancellationToken);
+                cancellationToken, name: "RegistrationService.RegisterAsync");
             return (user, null);
         }
         catch (PostgresException ex) when (

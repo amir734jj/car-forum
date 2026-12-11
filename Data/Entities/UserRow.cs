@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using Models.Interfaces;
 
-namespace Models.Entities;
+namespace Data.Entities;
+
+using Models.Entities;
 
 [Table("users")]
 public sealed class UserRow : IEntity

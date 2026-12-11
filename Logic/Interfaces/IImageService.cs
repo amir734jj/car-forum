@@ -34,6 +34,11 @@ public interface IImageService
     Task<IReadOnlyList<ImageResponse>> GetAsync(
         AttachmentType type, Guid targetId, CancellationToken cancellationToken);
 
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<ImageResponse>>> GetManyAsync(
+        AttachmentType type,
+        IReadOnlyCollection<Guid> targetIds,
+        CancellationToken cancellationToken);
+
     Task DeleteAttachmentsAsync(
         DatabaseContext context, AttachmentType type, IReadOnlyCollection<Guid> targetIds,
         CancellationToken cancellationToken);

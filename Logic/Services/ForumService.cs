@@ -39,23 +39,13 @@ internal sealed class ForumService(
                 .Select([post => post.Id]);
         });
 
-        var ids = (await database.Query(query, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<Guid>(sql, parameters, transaction))).ToList();
+        var ids = (await database.ExecuteAsync(query, command => command.Connection.QueryAsync<Guid>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.GetPostsAsync")).ToList();
         if (ids.Count == 0)
         {
             return [];
         }
 
-        var posts = new List<PostResponse>(ids.Count);
-        foreach (var id in ids)
-        {
-            var post = await LoadPostAsync(id, currentUserId, cancellationToken);
-            if (post is not null)
-            {
-                posts.Add(post);
-            }
-        }
-        return posts;
+        return await LoadPostsAsync(ids, currentUserId, cancellationToken);
     }
 
     public async Task<PostDetailsResponse?> GetPostAsync(
@@ -67,25 +57,48 @@ internal sealed class ForumService(
             return null;
         }
 
-        var commentsQuery = database.Build(builder => builder.CreateSelect<CommentRow>()
-            .Select(row => row.Id, row => row.Body, row => row.AuthorId, row => row.CreatedAt)
-            .Where(row => row.PostId, WhereOperator.Equal, id)
-            .OrderBy(row => row.CreatedAt));
-        var comments = (await database.Query(commentsQuery, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<CommentRow>(sql, parameters, transaction))).ToList();
-        var responses = new List<CommentResponse>(comments.Count);
-        foreach (var comment in comments)
+        var commentsQuery = database.Build(builder =>
         {
-            var author = await GetAuthorAsync(comment.AuthorId, cancellationToken);
-            comment.Author = author.DisplayName;
-            responses.Add(new(comment.Id, comment.Body, comment.AuthorId, comment.Author,
-                AvatarUrls.ForUser(comment.AuthorId, author.AvatarObjectKey), comment.CreatedAt,
-                await GetCommentLikeCountAsync(comment.Id, cancellationToken),
-                currentUserId is not null && await HasCommentLikeAsync(comment.Id, currentUserId.Value, cancellationToken))
+            var select = builder.CreateSelect<CommentRow>()
+                .Join<UserRow>(JoinType.Inner, (comment, user) => comment.AuthorId == user.Id)
+                .Select(comment => comment.Id, comment => comment.Body,
+                    comment => comment.AuthorId, comment => comment.CreatedAt)
+                .Select<UserRow>(user => user.DisplayName, user => user.AvatarObjectKey)
+                .SelectSubquery<CommentLikeRow>(
+                    likes => likes.Select(AggregateFunction.Count),
+                    "like_count",
+                    (comment, like) => comment.Id == like.CommentId);
+
+            if (currentUserId is not null)
             {
-                Images = await images.GetAsync(AttachmentType.Comment, comment.Id, cancellationToken)
-            });
-        }
+                select = select.SelectSubquery<CommentLikeRow>(
+                    likes => likes
+                        .Select(AggregateFunction.Count)
+                        .Where(like => like.UserId, WhereOperator.Equal, currentUserId.Value),
+                    "like_count_by_current_user",
+                    (comment, like) => comment.Id == like.CommentId);
+            }
+
+            return select
+                .Where(row => row.PostId, WhereOperator.Equal, id)
+                .OrderBy(row => row.CreatedAt);
+        });
+        var comments = (await database.ExecuteAsync(commentsQuery, command => command.Connection.QueryAsync<CommentReadRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.GetPostAsync")).ToList();
+        var commentImages = await images.GetManyAsync(
+            AttachmentType.Comment, comments.Select(comment => comment.Id).ToArray(), cancellationToken);
+        var responses = comments.Select(comment =>
+            new CommentResponse(
+                comment.Id,
+                comment.Body,
+                comment.AuthorId,
+                comment.DisplayName,
+                AvatarUrls.ForUser(comment.AuthorId, comment.AvatarObjectKey),
+                comment.CreatedAt,
+                comment.LikeCount,
+                comment.LikeCountByCurrentUser > 0)
+            {
+                Images = commentImages.GetValueOrDefault(comment.Id, [])
+            }).ToArray();
 
         return new(post, responses);
     }
@@ -107,12 +120,13 @@ internal sealed class ForumService(
                 $"&model={Uri.EscapeDataString(request.Model.Trim())}&year={request.Year}")
             .Value(row => row.AuthorId, userId)
             .Value(row => row.CreatedAt, DateTimeOffset.UtcNow));
-        await database.ExecuteInTransactionAsync(async context =>
+        await database.ExecuteInTransactionAsync<object?>(async context =>
         {
-            await context.ExecuteAsync(query, cancellationToken);
+            await context.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.CreatePostAsync");
             await images.AttachAsync(
                 context, userId, AttachmentType.Post, id, request.ImageKeys, cancellationToken);
-        }, cancellationToken);
+            return null;
+        }, cancellationToken, name: "ForumService.CreatePostAsync");
 
         return (await GetPostAsync(id, userId, cancellationToken))!.Post;
     }
@@ -125,8 +139,7 @@ internal sealed class ForumService(
             .Select([row => row.Id])
             .Where(row => row.Id, WhereOperator.Equal, postId)
             .Limit(1));
-        var exists = await database.Query(existsQuery, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(sql, parameters, transaction));
+        var exists = await database.ExecuteAsync(existsQuery, command => command.Connection.QuerySingleOrDefaultAsync<Guid?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.AddCommentAsync");
         if (exists is null)
         {
             return null;
@@ -142,12 +155,11 @@ internal sealed class ForumService(
             .Returning(row => row.Id, row => row.Body, row => row.AuthorId, row => row.CreatedAt));
         var comment = await database.ExecuteInTransactionAsync(async context =>
         {
-            var result = await context.Query(insert, cancellationToken)
-                .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleAsync<CommentRow>(sql, parameters, transaction));
+            var result = await context.ExecuteAsync(insert, command => command.Connection.QuerySingleAsync<CommentRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.AddCommentAsync");
             await images.AttachAsync(
                 context, userId, AttachmentType.Comment, id, request.ImageKeys, cancellationToken);
             return result;
-        }, cancellationToken);
+        }, cancellationToken, name: "ForumService.AddCommentAsync");
         var author = await GetAuthorAsync(comment.AuthorId, cancellationToken);
         comment.Author = author.DisplayName;
         return new(comment.Id, comment.Body, comment.AuthorId, comment.Author,
@@ -160,29 +172,73 @@ internal sealed class ForumService(
 
     private async Task<PostResponse?> LoadPostAsync(
         Guid id, Guid? currentUserId, CancellationToken cancellationToken)
+        => (await LoadPostsAsync([id], currentUserId, cancellationToken)).FirstOrDefault();
+
+    private async Task<IReadOnlyList<PostResponse>> LoadPostsAsync(
+        IReadOnlyCollection<Guid> ids,
+        Guid? currentUserId,
+        CancellationToken cancellationToken)
     {
-        var query = database.Build(builder => builder.CreateSelect<PostRow>()
-            .SelectAll()
-            .Where(row => row.Id, WhereOperator.Equal, id));
-        var row = await database.Query(query, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<PostRow>(sql, parameters, transaction));
-        if (row is null)
+        if (ids.Count == 0)
         {
-            return null;
+            return [];
         }
 
-        var author = await GetAuthorAsync(row.AuthorId, cancellationToken);
-        row.Author = author.DisplayName;
-        var comments = database.Build(builder => builder.CreateSelect<CommentRow>()
-            .Select([comment => comment.Id])
-            .Where(comment => comment.PostId, WhereOperator.Equal, row.Id));
-        row.CommentCount = (await database.Query(comments, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<Guid>(sql, parameters, transaction))).Count();
-        return Map(row, AvatarUrls.ForUser(row.AuthorId, author.AvatarObjectKey),
-            await GetPostLikeCountAsync(id, cancellationToken),
-            currentUserId is not null && await HasPostLikeAsync(id, currentUserId.Value, cancellationToken))
-            with
-        { Images = await images.GetAsync(AttachmentType.Post, id, cancellationToken) };
+        var query = database.Build(builder =>
+        {
+            var select = builder.CreateSelect<PostRow>()
+                .Join<UserRow>(JoinType.Inner, (post, user) => post.AuthorId == user.Id)
+                .Select(
+                    post => post.Id,
+                    post => post.Make,
+                    post => post.Model,
+                    post => post.Year,
+                    post => post.Vin,
+                    post => post.Title,
+                    post => post.Body,
+                    post => post.PhotoUrl,
+                    post => post.AuthorId,
+                    post => post.CreatedAt)
+                .Select<UserRow>(user => user.DisplayName, user => user.AvatarObjectKey)
+                .SelectSubquery<CommentRow>(
+                    comments => comments.Select(AggregateFunction.Count),
+                    "comment_count",
+                    (post, comment) => post.Id == comment.PostId)
+                .SelectSubquery<PostLikeRow>(
+                    likes => likes.Select(AggregateFunction.Count),
+                    "like_count",
+                    (post, like) => post.Id == like.PostId);
+
+            if (currentUserId is not null)
+            {
+                select = select.SelectSubquery<PostLikeRow>(
+                    likes => likes
+                        .Select(AggregateFunction.Count)
+                        .Where(like => like.UserId, WhereOperator.Equal, currentUserId.Value),
+                    "like_count_by_current_user",
+                    (post, like) => post.Id == like.PostId);
+            }
+
+            return select.Where(row => row.Id, WhereOperator.In, ids);
+        });
+        var rows = (await database.ExecuteAsync(query, command => command.Connection.QueryAsync<PostReadRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.LoadPostsAsync")).ToList();
+        var byId = rows.ToDictionary(row => row.Id);
+        var postImages = await images.GetManyAsync(AttachmentType.Post, ids, cancellationToken);
+        var posts = new List<PostResponse>(rows.Count);
+        foreach (var id in ids)
+        {
+            if (!byId.TryGetValue(id, out var row))
+            {
+                continue;
+            }
+
+            posts.Add(Map(row) with
+            {
+                Images = postImages.GetValueOrDefault(id, [])
+            });
+        }
+
+        return posts;
     }
 
     private async Task<UserRow> GetAuthorAsync(
@@ -191,19 +247,16 @@ internal sealed class ForumService(
         var query = database.Build(builder => builder.CreateSelect<UserRow>()
             .Select(row => row.DisplayName, row => row.AvatarObjectKey)
             .Where(row => row.Id, WhereOperator.Equal, userId));
-        return await database.Query(query, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) =>
-                connection.QuerySingleAsync<UserRow>(sql, parameters, transaction));
+        return await database.ExecuteAsync(query, command => command.Connection.QuerySingleAsync<UserRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.GetAuthorAsync");
     }
 
     private async Task<int> GetPostLikeCountAsync(
         Guid postId, CancellationToken cancellationToken)
     {
         var query = database.Build(builder => builder.CreateSelect<PostLikeRow>()
-            .Select([row => row.Id])
+            .Select(AggregateFunction.Count)
             .Where(row => row.PostId, WhereOperator.Equal, postId));
-        return (await database.Query(query, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<Guid>(sql, parameters, transaction))).Count();
+        return checked((int)await database.ExecuteAsync(query, command => command.Connection.QuerySingleAsync<long>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.GetPostLikeCountAsync"));
     }
 
     private async Task<bool> HasPostLikeAsync(
@@ -212,20 +265,18 @@ internal sealed class ForumService(
         var query = database.Build(builder => builder.CreateSelect<PostLikeRow>()
             .Select([row => row.Id])
             .Where(row => row.PostId, WhereOperator.Equal, postId)
-            .Where(row => row.UserId, WhereOperator.Equal, userId)
+            .AndWhere(row => row.UserId, WhereOperator.Equal, userId)
             .Limit(1));
-        return await database.Query(query, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(sql, parameters, transaction)) is not null;
+        return await database.ExecuteAsync(query, command => command.Connection.QuerySingleOrDefaultAsync<Guid?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.HasPostLikeAsync") is not null;
     }
 
     private async Task<int> GetCommentLikeCountAsync(
         Guid commentId, CancellationToken cancellationToken)
     {
         var query = database.Build(builder => builder.CreateSelect<CommentLikeRow>()
-            .Select([row => row.Id])
+            .Select(AggregateFunction.Count)
             .Where(row => row.CommentId, WhereOperator.Equal, commentId));
-        return (await database.Query(query, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<Guid>(sql, parameters, transaction))).Count();
+        return checked((int)await database.ExecuteAsync(query, command => command.Connection.QuerySingleAsync<long>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.GetCommentLikeCountAsync"));
     }
 
     private async Task<bool> HasCommentLikeAsync(
@@ -234,17 +285,16 @@ internal sealed class ForumService(
         var query = database.Build(builder => builder.CreateSelect<CommentLikeRow>()
             .Select([row => row.Id])
             .Where(row => row.CommentId, WhereOperator.Equal, commentId)
-            .Where(row => row.UserId, WhereOperator.Equal, userId)
+            .AndWhere(row => row.UserId, WhereOperator.Equal, userId)
             .Limit(1));
-        return await database.Query(query, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<Guid?>(sql, parameters, transaction)) is not null;
+        return await database.ExecuteAsync(query, command => command.Connection.QuerySingleOrDefaultAsync<Guid?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.HasCommentLikeAsync") is not null;
     }
 
-    private static PostResponse Map(
-        PostRow row, string authorAvatarUrl, int likeCount, bool isLiked) =>
+    private static PostResponse Map(PostReadRow row) =>
         new(row.Id, row.Make, row.Model, row.Year, row.Vin, row.Title, row.Body,
-            row.PhotoUrl, row.AuthorId, row.Author, authorAvatarUrl,
-            row.CreatedAt, row.CommentCount, likeCount, isLiked);
+            row.PhotoUrl, row.AuthorId, row.DisplayName,
+            AvatarUrls.ForUser(row.AuthorId, row.AvatarObjectKey),
+            row.CreatedAt, row.CommentCount, row.LikeCount, row.LikeCountByCurrentUser > 0);
 
     public async Task<LikeResponse?> TogglePostLikeAsync(
         Guid postId, Guid userId, CancellationToken cancellationToken)
@@ -253,8 +303,7 @@ internal sealed class ForumService(
             .Select(row => row.Id, row => row.AuthorId)
             .Where(row => row.Id, WhereOperator.Equal, postId)
             .Limit(1));
-        var post = await database.Query(postQuery, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<PostRow>(sql, parameters, transaction));
+        var post = await database.ExecuteAsync(postQuery, command => command.Connection.QuerySingleOrDefaultAsync<PostRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.TogglePostLikeAsync");
         if (post is null)
         {
             return null;
@@ -269,8 +318,8 @@ internal sealed class ForumService(
         {
             var delete = database.Build(builder => builder.CreateDelete<PostLikeRow>()
                 .Where(row => row.PostId, WhereOperator.Equal, postId)
-                .Where(row => row.UserId, WhereOperator.Equal, userId));
-            await database.ExecuteAsync(delete, cancellationToken);
+                .AndWhere(row => row.UserId, WhereOperator.Equal, userId));
+            await database.ExecuteAsync(delete, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.TogglePostLikeAsync");
         }
         else
         {
@@ -281,7 +330,7 @@ internal sealed class ForumService(
                 .Value(row => row.CreatedAt, DateTimeOffset.UtcNow)
                 .OnConflict(row => row.PostId, row => row.UserId)
                 .DoNothing());
-            await database.ExecuteAsync(insert, cancellationToken);
+            await database.ExecuteAsync(insert, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.TogglePostLikeAsync");
         }
 
         liked = !liked;
@@ -294,10 +343,9 @@ internal sealed class ForumService(
         var commentQuery = database.Build(builder => builder.CreateSelect<CommentRow>()
             .Select(row => row.Id, row => row.PostId, row => row.AuthorId)
             .Where(row => row.Id, WhereOperator.Equal, commentId)
-            .Where(row => row.PostId, WhereOperator.Equal, postId)
+            .AndWhere(row => row.PostId, WhereOperator.Equal, postId)
             .Limit(1));
-        var comment = await database.Query(commentQuery, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QuerySingleOrDefaultAsync<CommentRow>(sql, parameters, transaction));
+        var comment = await database.ExecuteAsync(commentQuery, command => command.Connection.QuerySingleOrDefaultAsync<CommentRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.ToggleCommentLikeAsync");
         if (comment is null)
         {
             return null;
@@ -312,8 +360,8 @@ internal sealed class ForumService(
         {
             var delete = database.Build(builder => builder.CreateDelete<CommentLikeRow>()
                 .Where(row => row.CommentId, WhereOperator.Equal, commentId)
-                .Where(row => row.UserId, WhereOperator.Equal, userId));
-            await database.ExecuteAsync(delete, cancellationToken);
+                .AndWhere(row => row.UserId, WhereOperator.Equal, userId));
+            await database.ExecuteAsync(delete, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.ToggleCommentLikeAsync");
         }
         else
         {
@@ -324,7 +372,7 @@ internal sealed class ForumService(
                 .Value(row => row.CreatedAt, DateTimeOffset.UtcNow)
                 .OnConflict(row => row.CommentId, row => row.UserId)
                 .DoNothing());
-            await database.ExecuteAsync(insert, cancellationToken);
+            await database.ExecuteAsync(insert, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.ToggleCommentLikeAsync");
         }
 
         liked = !liked;
@@ -338,17 +386,8 @@ internal sealed class ForumService(
             .Select([row => row.Id])
             .Where(row => row.AuthorId, WhereOperator.Equal, userId)
             .OrderByDescending(row => row.CreatedAt));
-        var ids = (await database.Query(query, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<Guid>(sql, parameters, transaction))).ToList();
-        var posts = new List<PostResponse>(ids.Count);
-        foreach (var id in ids)
-        {
-            var post = await LoadPostAsync(id, currentUserId, cancellationToken);
-            if (post is not null)
-            {
-                posts.Add(post);
-            }
-        }
-        return posts;
+        var ids = (await database.ExecuteAsync(query, command => command.Connection.QueryAsync<Guid>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ForumService.GetPostsByAuthorAsync")).ToList();
+        return await LoadPostsAsync(ids, currentUserId, cancellationToken);
     }
+
 }

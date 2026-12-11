@@ -8,7 +8,6 @@ using Api.Endpoints;
 using Api.Serialization;
 using Api.Services;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc;
 using Refit;
 using Scalar.AspNetCore;
 using Migrations;
@@ -111,8 +110,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             }
         };
     });
-builder.Services.AddAuthorization(options =>
-    options.AddPolicy(RoleNames.Admin, policy => policy.RequireRole(RoleNames.Admin)));
+
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(RoleNames.Admin, policy => policy.RequireRole(RoleNames.Admin));
 
 builder.Services.AddHttpClient("Nhtsa", client =>
 {
@@ -120,12 +120,14 @@ builder.Services.AddHttpClient("Nhtsa", client =>
     client.Timeout = TimeSpan.FromSeconds(15);
 }).AddTypedClient<INhtsaApi>((client, _) =>
     RestService.ForGenerated<INhtsaApi>(client, VehicleJsonContext.Default));
+
 builder.Services.AddHttpClient("AutoDev", client =>
 {
     client.BaseAddress = new Uri("https://api.auto.dev/");
     client.Timeout = TimeSpan.FromSeconds(20);
 }).AddTypedClient<IAutoDevApi>((client, _) =>
     RestService.ForGenerated<IAutoDevApi>(client, VehiclePhotoJsonContext.Default));
+
 builder.Services.AddHttpClient("CarImages", client =>
 {
     client.BaseAddress = new Uri("https://carimagesapi.com/");
@@ -156,10 +158,12 @@ builder.Services.AddHttpClient("CarImages", client =>
     }
 }).AddTypedClient<ICarImagesApi>((client, _) =>
     RestService.ForGenerated<ICarImagesApi>(client, VehiclePhotoJsonContext.Default));
+
 builder.Services.AddHttpClient("Gravatar", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(10);
 });
+
 builder.Services.AddHttpClient<IVehiclePhotoService, VehiclePhotoService>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(30);
@@ -202,25 +206,20 @@ app.UseSerilogRequestLogging(options =>
             return LogEventLevel.Verbose;
         }
 
-        if (exception is not null)
+        if (exception is not null || context.Response.StatusCode >= StatusCodes.Status500InternalServerError)
         {
             return LogEventLevel.Error;
         }
-        if (context.Response.StatusCode >= StatusCodes.Status500InternalServerError)
-        {
-            return LogEventLevel.Error;
-        }
-        if (context.Response.StatusCode >= StatusCodes.Status400BadRequest)
+
+        if (context.Response.StatusCode >= StatusCodes.Status400BadRequest || elapsed >= 1000)
         {
             return LogEventLevel.Warning;
         }
-        if (elapsed >= 1000)
-        {
-            return LogEventLevel.Warning;
-        }
+
         return LogEventLevel.Information;
     };
 });
+
 if (app.Environment.IsDevelopment())
 {
     app.UseCors("DevelopmentClient");
@@ -250,8 +249,13 @@ app.Use(async (context, next) =>
     }
 });
 app.UseDefaultFiles();
-var contentTypes = new FileExtensionContentTypeProvider();
-contentTypes.Mappings[".dat"] = "application/octet-stream";
+var contentTypes = new FileExtensionContentTypeProvider
+{
+    Mappings =
+    {
+        [".dat"] = "application/octet-stream"
+    }
+};
 var staticFileOptions = new StaticFileOptions
 {
     ContentTypeProvider = contentTypes,

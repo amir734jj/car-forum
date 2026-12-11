@@ -22,8 +22,7 @@ internal sealed class GlobalConfigService(
 
         var valuesQuery = database.Build(builder => builder.CreateSelect<GlobalConfigRow>()
             .Select(row => row.Key, row => row.Value));
-        var rows = await database.Query(valuesQuery, cancellationToken)
-            .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<GlobalConfigRow>(sql, parameters, transaction));
+        var rows = await database.ExecuteAsync(valuesQuery, command => command.Connection.QueryAsync<GlobalConfigRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "GlobalConfigService.GetAsync");
         var config = GlobalConfigMapper.FromEntries(
             rows.Select(row => new KeyValuePair<string, string>(row.Key, row.Value)));
 
@@ -41,24 +40,38 @@ internal sealed class GlobalConfigService(
             throw new ArgumentException("Select a supported Bootstrap or Bootswatch theme.", nameof(config));
         }
 
-        await database.ExecuteInTransactionAsync(
+        await database.ExecuteInTransactionAsync<object?>(
             async context =>
             {
-                foreach (var entry in GlobalConfigMapper.ToEntries(config))
+                var updatedAt = DateTimeOffset.UtcNow;
+                var rows = GlobalConfigMapper.ToEntries(config)
+                    .Select(entry => new GlobalConfigRow
+                    {
+                        Id = Guid.NewGuid(),
+                        Key = entry.Key,
+                        Value = entry.Value,
+                        UpdatedAt = updatedAt
+                    })
+                    .ToArray();
+                if (rows.Length == 0)
                 {
-                    var updatedAt = DateTimeOffset.UtcNow;
-                    var query = database.Build(builder => builder.CreateInsert<GlobalConfigRow>()
-                        .Value(row => row.Id, Guid.NewGuid())
-                        .Value(row => row.Key, entry.Key)
-                        .Value(row => row.Value, entry.Value)
-                        .Value(row => row.UpdatedAt, updatedAt)
-                        .OnConflict(row => row.Key).DoUpdate()
-                        .Set(row => row.Value, entry.Value)
-                        .Set(row => row.UpdatedAt, updatedAt));
-                    await context.ExecuteAsync(query, cancellationToken);
+                    return null;
                 }
+
+                var query = database.Build(builder => builder.CreateInsert<GlobalConfigRow>()
+                    .Columns(
+                        row => row.Id,
+                        row => row.Key,
+                        row => row.Value,
+                        row => row.UpdatedAt)
+                    .Values(rows)
+                    .OnConflict(row => row.Key)
+                    .DoUpdate()
+                    .SetFromInserted(row => row.Value, row => row.UpdatedAt));
+                await context.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "GlobalConfigService.SaveAsync");
+                return null;
             },
-            cancellationToken);
+            cancellationToken, name: "GlobalConfigService.SaveAsync");
         _cache = config;
     }
 
@@ -67,25 +80,40 @@ internal sealed class GlobalConfigService(
         var defaults = GlobalConfigMapper.GetDefaultEntries();
         var existingQuery = database.Build(builder => builder.CreateSelect<GlobalConfigRow>()
             .Select([row => row.Key]));
-        await database.ExecuteInTransactionAsync(
+        await database.ExecuteInTransactionAsync<object?>(
             async context =>
             {
-                var existing = (await context.Query(existingQuery, cancellationToken)
-                    .ExecuteAsync((connection, sql, parameters, transaction) => connection.QueryAsync<string>(sql, parameters, transaction)))
+                var existing = (await context.ExecuteAsync(existingQuery, command => command.Connection.QueryAsync<string>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "GlobalConfigService.InitializeAsync"))
                     .ToHashSet(StringComparer.Ordinal);
-                foreach (var entry in defaults.Where(
-                             entry => !existing.Contains(entry.Key)))
+                var now = DateTimeOffset.UtcNow;
+                var rows = defaults
+                    .Where(entry => !existing.Contains(entry.Key))
+                    .Select(entry => new GlobalConfigRow
+                    {
+                        Id = Guid.NewGuid(),
+                        Key = entry.Key,
+                        Value = entry.Value,
+                        UpdatedAt = now
+                    })
+                    .ToArray();
+                if (rows.Length == 0)
                 {
-                    var query = database.Build(builder =>
-                        builder.CreateInsert<GlobalConfigRow>()
-                            .Value(row => row.Id, Guid.NewGuid())
-                            .Value(row => row.Key, entry.Key)
-                            .Value(row => row.Value, entry.Value)
-                            .Value(row => row.UpdatedAt, DateTimeOffset.UtcNow));
-                    await context.ExecuteAsync(query, cancellationToken);
+                    return null;
                 }
+
+                var query = database.Build(builder => builder.CreateInsert<GlobalConfigRow>()
+                    .Columns(
+                        row => row.Id,
+                        row => row.Key,
+                        row => row.Value,
+                        row => row.UpdatedAt)
+                    .Values(rows)
+                    .OnConflict(row => row.Key)
+                    .DoNothing());
+                await context.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "GlobalConfigService.InitializeAsync");
+                return null;
             },
-            cancellationToken);
+            cancellationToken, name: "GlobalConfigService.InitializeAsync");
     }
 
 }

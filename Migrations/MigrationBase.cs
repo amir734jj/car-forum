@@ -3,17 +3,11 @@ using SqlQueryBuilderAot.Interfaces.Output;
 
 namespace Migrations;
 
-public abstract class MigrationBase
+public abstract class MigrationBase(DatabaseContext database, long version)
 {
-    protected MigrationBase(DatabaseContext database, long version)
-    {
-        Database = database;
-        Version = version;
-    }
+    protected DatabaseContext Database { get; } = database;
 
-    protected DatabaseContext Database { get; }
-
-    public long Version { get; }
+    public long Version { get; } = version;
 
     protected abstract IReadOnlyList<IBuiltQuery> BuildQueries();
 
@@ -22,7 +16,7 @@ public abstract class MigrationBase
     {
         foreach (var query in BuildQueries())
         {
-            await context.ExecuteAsync(query, cancellationToken);
+            await context.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "MigrationBase.ApplyAsync");
         }
 
     }

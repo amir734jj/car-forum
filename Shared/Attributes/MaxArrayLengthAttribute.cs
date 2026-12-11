@@ -3,14 +3,9 @@ using System.ComponentModel.DataAnnotations;
 namespace Shared.Attributes;
 
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
-public sealed class MaxArrayLengthAttribute : ValidationAttribute
+public sealed class MaxArrayLengthAttribute(int maximumLength) : ValidationAttribute
 {
-    public MaxArrayLengthAttribute(int maximumLength)
-    {
-        MaximumLength = maximumLength;
-    }
-
-    public int MaximumLength { get; }
+    public int MaximumLength { get; } = maximumLength;
 
     protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
     {

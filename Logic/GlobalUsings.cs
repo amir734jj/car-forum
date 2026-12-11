@@ -1,4 +1,5 @@
 global using Data.Interfaces;
+global using Data.Entities;
 global using Logic.Interfaces;
 global using Dapper;
 
