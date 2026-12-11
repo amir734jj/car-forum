@@ -25,9 +25,11 @@ internal sealed class RegistrationService(
             NormalizedUserName = normalizer.NormalizeName(email),
             Email = email,
             NormalizedEmail = normalizer.NormalizeEmail(email),
+            EmailConfirmed = true,
             SecurityStamp = Guid.NewGuid().ToString(),
             ConcurrencyStamp = Guid.NewGuid().ToString(),
             DisplayName = request.DisplayName.Trim(),
+            IsDisabled = false,
             CreatedAt = DateTimeOffset.UtcNow
         };
 
@@ -65,7 +67,7 @@ internal sealed class RegistrationService(
                             .Value(row => row.NormalizedUserName, user.NormalizedUserName)
                             .Value(row => row.Email, user.Email)
                             .Value(row => row.NormalizedEmail, user.NormalizedEmail)
-                            .Value(row => row.EmailConfirmed, true)
+                            .Value(row => row.EmailConfirmed, user.EmailConfirmed)
                             .Value(row => row.PasswordHash, user.PasswordHash)
                             .Value(row => row.SecurityStamp, user.SecurityStamp)
                             .Value(row => row.ConcurrencyStamp, user.ConcurrencyStamp)

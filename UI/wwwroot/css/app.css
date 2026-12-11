@@ -185,6 +185,20 @@ a:focus-visible {
     overflow-wrap: anywhere;
 }
 
+.profile-settings-row,
+.profile-password-row,
+.profile-content-row {
+    --bs-gutter-y: .75rem;
+}
+
+.profile-content-row > * {
+    min-width: 0;
+}
+
+.profile-content-row h2 {
+    margin-bottom: .75rem;
+}
+
 @media (max-width: 991.98px) {
     .navbar-actions {
         flex-direction: column;
@@ -446,7 +460,11 @@ img.avatar.avatar-small {
 .garage-card-controls {
     display: flex;
     flex-direction: column;
-    gap: .75rem;
+    gap: .625rem;
+}
+
+.garage-card-body {
+    margin-top: .625rem;
 }
 
 .garage-car-link {
