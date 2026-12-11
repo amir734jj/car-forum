@@ -17,30 +17,47 @@ internal sealed class UserProfileService(
         var userQuery = database.Build(builder => builder.CreateSelect<UserRow>()
             .SelectAll()
             .Where(row => row.Id, WhereOperator.Equal, userId));
+
         var user = await database.ExecuteAsync(userQuery, command => command.Connection.QuerySingleOrDefaultAsync<UserRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "UserProfileService.GetAsync");
         if (user is null)
         {
             return null;
         }
 
-        var posts = await forum.GetPostsByAuthorAsync(userId, currentUserId, cancellationToken);
+        var postsTask = forum.GetPostsByAuthorAsync(userId, currentUserId, cancellationToken);
         var commentQuery = database.Build(builder => builder.CreateSelect<CommentRow>()
             .Join<PostRow>(JoinType.Inner, (comment, post) => comment.PostId == post.Id)
             .Select(row => row.Id, row => row.PostId, row => row.Body, row => row.CreatedAt)
             .Select<PostRow>(post => post.Title)
             .Where(row => row.AuthorId, WhereOperator.Equal, userId)
             .OrderByDescending(row => row.CreatedAt));
-        var comments = (await database.ExecuteAsync(commentQuery, command => command.Connection.QueryAsync<ProfileCommentRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "UserProfileService.GetAsync")).ToList();
-        var activity = comments
-            .Select(comment => new ProfileCommentResponse(
-                comment.Id, comment.PostId, comment.Title, comment.Body, comment.CreatedAt))
-            .ToArray();
 
+        var commentsTask = database.ExecuteAsync(
+            commentQuery,
+            command => command.Connection.QueryAsync<ProfileCommentRow>(
+                command.Sql, command.Parameters, command.Transaction),
+            cancellationToken,
+            name: "UserProfileService.GetAsync");
         var garageQuery = database.Build(builder => builder.CreateSelect<GarageCarRow>()
             .SelectAll()
             .Where(row => row.UserId, WhereOperator.Equal, userId)
             .OrderByDescending(row => row.CreatedAt));
-        var garage = (await database.ExecuteAsync(garageQuery, command => command.Connection.QueryAsync<GarageCarRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "UserProfileService.GetAsync")).Select(MapGarage).ToArray();
+
+        var garageTask = database.ExecuteAsync(
+            garageQuery,
+            command => command.Connection.QueryAsync<GarageCarRow>(
+                command.Sql, command.Parameters, command.Transaction),
+            cancellationToken,
+            name: "UserProfileService.GetAsync");
+
+        await Task.WhenAll(postsTask, commentsTask, garageTask);
+        var posts = await postsTask;
+        var comments = await commentsTask;
+        var activity = comments
+            .Select(comment => new ProfileCommentResponse(
+                comment.Id, comment.PostId, comment.Title, comment.Body, comment.CreatedAt))
+            .ToArray();
+        var garage = (await garageTask).Select(MapGarage).ToArray();
 
         return new UserProfileResponse(
             user.Id, user.DisplayName, user.Bio ?? "",
@@ -58,6 +75,7 @@ internal sealed class UserProfileService(
             .Set(row => row.DisplayName, request.DisplayName.Trim())
             .Set(row => row.Bio, request.Bio.Trim())
             .Where(row => row.Id, WhereOperator.Equal, userId));
+
         if (await database.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "UserProfileService.UpdateAsync") == 0)
         {
             return null;
@@ -72,6 +90,7 @@ internal sealed class UserProfileService(
         var query = database.Build(builder => builder.CreateSelect<UserRow>()
             .Select([row => row.Email])
             .Where(row => row.Id, WhereOperator.Equal, userId));
+
         var email = await database.ExecuteAsync(query, command => command.Connection.QuerySingleOrDefaultAsync<string?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "UserProfileService.GetGravatarHashAsync");
         if (string.IsNullOrWhiteSpace(email))
         {
@@ -81,41 +100,6 @@ internal sealed class UserProfileService(
         var normalized = email.Trim().ToLowerInvariant();
         return Convert.ToHexStringLower(
             SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
-    }
-
-    public async Task<IReadOnlyList<TopGarageCarResponse>> GetTopGarageCarsAsync(
-        CancellationToken cancellationToken)
-    {
-        var query = database.Build(builder => builder.CreateSelect<GarageCarRow>()
-            .Select(car => car.Make, car => car.Model, car => car.Year)
-            .Select(AggregateFunction.Min, car => car.PhotoUrl, "photo_url")
-            .Select(AggregateFunction.CountDistinct, car => car.UserId, "owner_count")
-            .GroupBy(car => car.Make, car => car.Model, car => car.Year));
-        var cars = await database.ExecuteAsync(query, command => command.Connection.QueryAsync<TopGarageCarRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "UserProfileService.GetTopGarageCarsAsync");
-        var postsQuery = database.Build(builder => builder.CreateSelect<PostRow>()
-            .Select(post => post.Make, post => post.Model, post => post.Year)
-            .Select(AggregateFunction.Count, "discussion_count")
-            .GroupBy(post => post.Make, post => post.Model, post => post.Year));
-        var posts = await database.ExecuteAsync(postsQuery, command => command.Connection.QueryAsync<TopDiscussionRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "UserProfileService.GetTopGarageCarsAsync");
-        var discussionCounts = posts
-            .ToDictionary(post => (post.Make, post.Model, post.Year), post => post.DiscussionCount);
-
-        return cars
-            .Select(car => new TopGarageCarResponse(
-                car.Make,
-                car.Model,
-                car.Year,
-                car.PhotoUrl
-                    ?? $"/api/car-photos?make={Uri.EscapeDataString(car.Make)}" +
-                       $"&model={Uri.EscapeDataString(car.Model)}&year={car.Year}",
-                car.OwnerCount,
-                discussionCounts.GetValueOrDefault((car.Make, car.Model, car.Year))))
-            .OrderByDescending(car => car.OwnerCount)
-            .ThenBy(car => car.Make)
-            .ThenBy(car => car.Model)
-            .ThenByDescending(car => car.Year)
-            .Take(50)
-            .ToArray();
     }
 
     public async Task<GarageCarResponse?> AddGarageCarAsync(
@@ -140,6 +124,7 @@ internal sealed class UserProfileService(
             .Value(car => car.Year, row.Year)
             .Value(car => car.PhotoUrl, row.PhotoUrl)
             .Value(car => car.CreatedAt, row.CreatedAt));
+
         await database.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "UserProfileService.AddGarageCarAsync");
         return MapGarage(row);
     }
@@ -151,6 +136,7 @@ internal sealed class UserProfileService(
         var query = database.Build(builder => builder.CreateDelete<GarageCarRow>()
             .Where(row => row.Id, WhereOperator.Equal, carId)
             .AndWhere(row => row.UserId, WhereOperator.Equal, userId));
+
         return await database.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "UserProfileService.DeleteGarageCarAsync") == 1;
     }
 

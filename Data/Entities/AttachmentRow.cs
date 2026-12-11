@@ -3,12 +3,6 @@ using Models.Interfaces;
 
 namespace Data.Entities;
 
-public enum AttachmentType
-{
-    Post = 1,
-    Comment = 2
-}
-
 [Table("attachments")]
 public sealed class AttachmentRow : IEntity
 {

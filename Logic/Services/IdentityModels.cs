@@ -59,6 +59,7 @@ internal sealed class DapperUserStore(
                 .Value(row => row.IsDisabled, user.IsDisabled)
                 .Value(row => row.AvatarObjectKey, user.AvatarObjectKey)
                 .Value(row => row.CreatedAt, user.CreatedAt));
+
             await database.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperUserStore.CreateAsync");
             return IdentityResult.Success;
         }
@@ -89,6 +90,7 @@ internal sealed class DapperUserStore(
             .Set(row => row.IsDisabled, user.IsDisabled)
             .Set(row => row.AvatarObjectKey, user.AvatarObjectKey)
             .Where(row => row.Id, WhereOperator.Equal, user.Id));
+
         await database.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperUserStore.UpdateAsync");
         return IdentityResult.Success;
     }
@@ -98,6 +100,7 @@ internal sealed class DapperUserStore(
     {
         var query = database.Build(builder => builder.CreateDelete<UserRow>()
             .Where(row => row.Id, WhereOperator.Equal, user.Id));
+
         await database.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperUserStore.DeleteAsync");
         return IdentityResult.Success;
     }
@@ -113,6 +116,7 @@ internal sealed class DapperUserStore(
         var query = database.Build(builder => builder.CreateSelect<UserRow>()
             .SelectAll()
             .Where(row => row.Id, WhereOperator.Equal, id));
+
         var result = await database.ExecuteAsync(query, command => command.Connection.QuerySingleOrDefaultAsync<UserRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperUserStore.FindByIdAsync");
         return result?.ToIdentityUser();
     }
@@ -123,6 +127,7 @@ internal sealed class DapperUserStore(
         var query = database.Build(builder => builder.CreateSelect<UserRow>()
             .SelectAll()
             .Where(row => row.NormalizedUserName, WhereOperator.Equal, normalizedUserName));
+
         var result = await database.ExecuteAsync(query, command => command.Connection.QuerySingleOrDefaultAsync<UserRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperUserStore.FindByNameAsync");
         return result?.ToIdentityUser();
     }
@@ -167,6 +172,7 @@ internal sealed class DapperUserStore(
         var query = database.Build(builder => builder.CreateSelect<UserRow>()
             .SelectAll()
             .Where(row => row.NormalizedEmail, WhereOperator.Equal, normalizedEmail));
+
         var result = await database.ExecuteAsync(query, command => command.Connection.QuerySingleOrDefaultAsync<UserRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperUserStore.FindByEmailAsync");
         return result?.ToIdentityUser();
     }
@@ -201,6 +207,7 @@ internal sealed class DapperUserStore(
             .Value(row => row.UserId, user.Id)
             .Value(row => row.RoleName, RoleNames.Canonicalize(roleName))
             .OnConflict().DoNothing());
+
         await database.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperUserStore.AddToRoleAsync");
     }
 
@@ -210,6 +217,7 @@ internal sealed class DapperUserStore(
         var query = database.Build(builder => builder.CreateDelete<UserRoleRow>()
             .Where(row => row.UserId, WhereOperator.Equal, user.Id)
             .AndWhere(row => row.RoleName, WhereOperator.Equal, RoleNames.Canonicalize(roleName)));
+
         await database.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperUserStore.RemoveFromRoleAsync");
     }
 
@@ -220,6 +228,7 @@ internal sealed class DapperUserStore(
             .Select([row => row.RoleName])
             .Where(row => row.UserId, WhereOperator.Equal, user.Id)
             .OrderBy(row => row.RoleName));
+
         return (await database.ExecuteAsync(query, command => command.Connection.QueryAsync<string>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperUserStore.GetRolesAsync")).ToList();
     }
 
@@ -231,6 +240,7 @@ internal sealed class DapperUserStore(
             .Where(row => row.UserId, WhereOperator.Equal, user.Id)
             .AndWhere(row => row.RoleName, WhereOperator.Equal, RoleNames.Canonicalize(roleName))
             .Limit(1));
+
         var match = await database.ExecuteAsync(query, command => command.Connection.QuerySingleOrDefaultAsync<Guid?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperUserStore.IsInRoleAsync");
         return match is not null;
     }
@@ -256,6 +266,7 @@ internal sealed class DapperUserStore(
                 user => user.AvatarObjectKey,
                 user => user.CreatedAt)
             .Where(row => row.RoleName, WhereOperator.Equal, RoleNames.Canonicalize(roleName)));
+
         var users = await database.ExecuteAsync(query, command => command.Connection.QueryAsync<UserRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperUserStore.GetUsersInRoleAsync");
         return users.Select(user => user.ToIdentityUser()).ToList();
     }
@@ -274,6 +285,7 @@ internal sealed class DapperRoleStore(
             .Value(row => row.Name, role.Name)
             .Value(row => row.NormalizedName, role.NormalizedName)
             .Value(row => row.ConcurrencyStamp, role.ConcurrencyStamp));
+
         await database.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperRoleStore.CreateAsync");
         return IdentityResult.Success;
     }
@@ -286,6 +298,7 @@ internal sealed class DapperRoleStore(
             .Set(row => row.NormalizedName, role.NormalizedName)
             .Set(row => row.ConcurrencyStamp, role.ConcurrencyStamp)
             .Where(row => row.Id, WhereOperator.Equal, role.Id));
+
         await database.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperRoleStore.UpdateAsync");
         return IdentityResult.Success;
     }
@@ -295,6 +308,7 @@ internal sealed class DapperRoleStore(
     {
         var query = database.Build(builder => builder.CreateDelete<RoleRow>()
             .Where(row => row.Id, WhereOperator.Equal, role.Id));
+
         await database.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperRoleStore.DeleteAsync");
         return IdentityResult.Success;
     }
@@ -336,6 +350,7 @@ internal sealed class DapperRoleStore(
         var query = database.Build(builder => builder.CreateSelect<RoleRow>()
             .SelectAll()
             .Where(row => row.Id, WhereOperator.Equal, id));
+
         return Map(await database.ExecuteAsync(query, command => command.Connection.QuerySingleOrDefaultAsync<RoleRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperRoleStore.FindByIdAsync"));
     }
 
@@ -348,6 +363,7 @@ internal sealed class DapperRoleStore(
                 row => row.NormalizedName,
                 WhereOperator.Equal,
                 normalizedRoleName));
+
         return Map(await database.ExecuteAsync(query, command => command.Connection.QuerySingleOrDefaultAsync<RoleRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DapperRoleStore.FindByNameAsync"));
     }
 

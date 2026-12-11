@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Data.Entities;
+namespace Data.Projections;
 
 public sealed class PostReadRow
 {
@@ -42,33 +42,6 @@ public sealed class PostReadRow
 
     [UseColumnAttribute, Column("comment_count")]
     public int CommentCount { get; init; }
-
-    [UseColumnAttribute, Column("like_count")]
-    public int LikeCount { get; init; }
-
-    [UseColumnAttribute, Column("like_count_by_current_user")]
-    public int LikeCountByCurrentUser { get; init; }
-}
-
-public sealed class CommentReadRow
-{
-    [UseColumnAttribute, Column("id")]
-    public Guid Id { get; init; }
-
-    [UseColumnAttribute, Column("body")]
-    public string Body { get; init; } = "";
-
-    [UseColumnAttribute, Column("author_id")]
-    public Guid AuthorId { get; init; }
-
-    [UseColumnAttribute, Column("display_name")]
-    public string DisplayName { get; init; } = "";
-
-    [UseColumnAttribute, Column("avatar_object_key")]
-    public string? AvatarObjectKey { get; init; }
-
-    [UseColumnAttribute, Column("created_at")]
-    public DateTimeOffset CreatedAt { get; init; }
 
     [UseColumnAttribute, Column("like_count")]
     public int LikeCount { get; init; }

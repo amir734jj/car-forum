@@ -15,10 +15,12 @@ public sealed class DatabaseInitializer(
             .Column(row => row.AppliedAt, ColumnType.TimestampWithTimeZone, nullable: false)
             .PrimaryKey(row => row.Id)
             .Unique(row => row.Version));
+
         await database.ExecuteAsync(migrationsTable, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DatabaseInitializer.InitializeAsync");
 
         var appliedQuery = database.Build(builder => builder.CreateSelect<MigrationRow>()
             .Select([row => row.Version]));
+
         var applied = (await database.ExecuteAsync(appliedQuery, command => command.Connection.QueryAsync<long>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DatabaseInitializer.InitializeAsync")).ToHashSet();
 
         MigrationBase[] migrations =
@@ -41,6 +43,7 @@ public sealed class DatabaseInitializer(
                     .Value(row => row.Id, Guid.NewGuid())
                     .Value(row => row.Version, migration.Version)
                     .Value(row => row.AppliedAt, DateTimeOffset.UtcNow));
+
                 await context.ExecuteAsync(record, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "DatabaseInitializer.InitializeAsync");
                 return null;
             }, cancellationToken, name: "DatabaseInitializer.InitializeAsync");

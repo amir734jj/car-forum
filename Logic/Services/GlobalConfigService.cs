@@ -17,6 +17,7 @@ internal sealed class GlobalConfigService(
 
         var valuesQuery = database.Build(builder => builder.CreateSelect<GlobalConfigRow>()
             .Select(row => row.Key, row => row.Value));
+
         var rows = await database.ExecuteAsync(valuesQuery, command => command.Connection.QueryAsync<GlobalConfigRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "GlobalConfigService.GetAsync");
         var config = GlobalConfigMapper.FromEntries(
             rows.Select(row => new KeyValuePair<string, string>(row.Key, row.Value)));
@@ -63,6 +64,7 @@ internal sealed class GlobalConfigService(
                     .OnConflict(row => row.Key)
                     .DoUpdate()
                     .SetFromInserted(row => row.Value, row => row.UpdatedAt));
+
                 await context.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "GlobalConfigService.SaveAsync");
                 return null;
             },
@@ -75,6 +77,7 @@ internal sealed class GlobalConfigService(
         var defaults = GlobalConfigMapper.GetDefaultEntries();
         var existingQuery = database.Build(builder => builder.CreateSelect<GlobalConfigRow>()
             .Select([row => row.Key]));
+
         await database.ExecuteInTransactionAsync<object?>(
             async context =>
             {
@@ -105,6 +108,7 @@ internal sealed class GlobalConfigService(
                     .Values(rows)
                     .OnConflict(row => row.Key)
                     .DoNothing());
+
                 await context.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "GlobalConfigService.InitializeAsync");
                 return null;
             },

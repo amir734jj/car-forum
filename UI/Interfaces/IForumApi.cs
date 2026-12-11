@@ -54,7 +54,7 @@ internal interface IForumApi
         [AliasAs("year")] int? year = null,
         CancellationToken cancellationToken = default);
 
-    [Get("/api/users/garage/top")]
+    [Get("/api/top-cars")]
     Task<TopGarageCarResponse[]> GetTopGarageCarsAsync(
         CancellationToken cancellationToken = default);
 

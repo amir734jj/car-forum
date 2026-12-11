@@ -45,208 +45,124 @@ else
         </div>
     </section>
 
-    @if (IsOwner)
-    {
-        <div class="row g-3 mb-3 profile-settings-row">
-            <div class="col-lg-7">
-                <HxCard CssClass="border shadow-sm">
+    <div class="row g-3 profile-content-row align-items-start">
+        <div class="col-lg-7 profile-main-column">
+            @if (IsOwner)
+            {
+                <HxCard CssClass="border shadow-sm mb-3">
                     <BodyTemplate>
                         <HxCardTitle HtmlElement="h2" CssClass="h4">About you</HxCardTitle>
                         <EditForm Model="_profileEditor" OnValidSubmit="SaveProfileAsync">
                             <DataAnnotationsValidator />
-                            <HxInputText Label="Display name" CssClass="mb-3"
-                                         @bind-Value="_profileEditor.DisplayName" />
-                            <HxInputTextArea Label="Bio" rows="4"
-                                             @bind-Value="_profileEditor.Bio" />
-                            <div class="small text-body-secondary mt-1">
-                                @_profileEditor.Bio.Length / 500 characters
-                            </div>
+                            <HxInputText Label="Display name" CssClass="mb-3" @bind-Value="_profileEditor.DisplayName" />
+                            <HxInputTextArea Label="Bio" rows="4" @bind-Value="_profileEditor.Bio" />
+                            <div class="small text-body-secondary mt-1">@_profileEditor.Bio.Length / 500 characters</div>
                             <ValidationSummary />
-                            <HxSubmit CssClass="mt-3" Color="ThemeColor.Primary"
-                                      Text="@(_savingProfile ? "Saving…" : "Save profile")"
-                                      Spinner="_savingProfile" Enabled="!_savingProfile" />
+                            <HxSubmit CssClass="mt-3" Color="ThemeColor.Primary" Text="@(_savingProfile ? "Saving…" : "Save profile")" Spinner="_savingProfile" Enabled="!_savingProfile" />
                         </EditForm>
                     </BodyTemplate>
                 </HxCard>
-            </div>
-            <div class="col-lg-5">
-                <HxCard CssClass="border shadow-sm">
-                    <BodyTemplate>
-                        <HxCardTitle HtmlElement="h2" CssClass="h4">Your profile picture</HxCardTitle>
-                        <HxInputFile Label="Profile picture"
-                                     OnChange="UploadAvatarAsync"
-                                     Accept="image/jpeg,image/png,image/gif,image/webp"
-                                     MaxFileSize="@ImageUploadLimits.MaxFileBytes"
-                                     Enabled="!_uploadingAvatar"
-                                     Hint="JPEG, PNG, GIF or WebP, up to 5 MB. A generated avatar is shown until you upload one." />
-                        @if (_profile.HasCustomAvatar)
-                        {
-                            <HxButton CssClass="mt-2" Text="Use Gravatar"
-                                      Color="ThemeColor.Secondary" Outline="true"
-                                      Enabled="!_uploadingAvatar"
-                                      OnClick="DeleteAvatarAsync" />
-                        }
-                        @if (_uploadingAvatar)
-                        {
-                            <div class="upload-progress mt-2" role="status" aria-live="polite">
-                                <HxSpinner Color="ThemeColor.Primary" Size="SpinnerSize.Small" />
-                                <span>Uploading profile picture…</span>
-                            </div>
-                        }
-                    </BodyTemplate>
-                </HxCard>
-            </div>
-        </div>
-    }
-
-    @if (IsOwner)
-    {
-        <div class="row g-3 mb-3 profile-password-row">
-            <div class="col-lg-7">
-                <HxCard CssClass="border shadow-sm">
+                <HxCard CssClass="border shadow-sm mb-3">
                     <BodyTemplate>
                         <HxCardTitle HtmlElement="h2" CssClass="h4">Change password</HxCardTitle>
-                        @if (!string.IsNullOrWhiteSpace(_passwordMessage))
-                        {
-                            <HxAlert Color="ThemeColor.Success">@_passwordMessage</HxAlert>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(_passwordError))
-                        {
-                            <HxAlert Color="ThemeColor.Danger">@_passwordError</HxAlert>
-                        }
+                        @if (!string.IsNullOrWhiteSpace(_passwordMessage)) { <HxAlert Color="ThemeColor.Success">@_passwordMessage</HxAlert> }
+                        @if (!string.IsNullOrWhiteSpace(_passwordError)) { <HxAlert Color="ThemeColor.Danger">@_passwordError</HxAlert> }
                         <EditForm Model="_password" OnValidSubmit="ChangePasswordAsync">
                             <DataAnnotationsValidator />
-                            <HxInputText Label="Current password" Type="InputType.Password"
-                                         CssClass="mb-3" @bind-Value="_password.CurrentPassword" />
-                            <HxInputText Label="New password" Type="InputType.Password"
-                                         CssClass="mb-3" @bind-Value="_password.NewPassword" />
-                            <HxInputText Label="Confirm new password" Type="InputType.Password"
-                                         CssClass="mb-3" @bind-Value="_password.ConfirmPassword" />
+                            <HxInputText Label="Current password" Type="InputType.Password" CssClass="mb-3" @bind-Value="_password.CurrentPassword" />
+                            <HxInputText Label="New password" Type="InputType.Password" CssClass="mb-3" @bind-Value="_password.NewPassword" />
+                            <HxInputText Label="Confirm new password" Type="InputType.Password" CssClass="mb-3" @bind-Value="_password.ConfirmPassword" />
                             <ValidationSummary />
-                            <HxSubmit Color="ThemeColor.Primary" Text="Change password"
-                                      Enabled="@(!_changingPassword)" />
+                            <HxSubmit Color="ThemeColor.Primary" Text="Change password" Enabled="@(!_changingPassword)" />
                         </EditForm>
                     </BodyTemplate>
                 </HxCard>
-            </div>
-        </div>
-    }
-
-    <div class="row g-3 profile-content-row align-items-start">
-        <div class="col-lg-7">
-            <h2 class="h3">Posts</h2>
-            @if (_profile.Posts.Count == 0)
-            {
-                <p class="text-body-secondary">No posts yet.</p>
             }
+
+            <h2 class="h3">Posts</h2>
+            @if (_profile.Posts.Count == 0) { <p class="text-body-secondary mb-3">No posts yet.</p> }
             else
             {
                 <div class="vstack gap-2 mb-3">
                     @foreach (var post in _profile.Posts)
                     {
-                        <HxCard>
-                            <BodyTemplate>
-                                <div class="small text-body-secondary">@post.Year @post.Make @post.Model · @post.CreatedAt.LocalDateTime</div>
-                                <h3 class="h5 mt-1">
-                                    <HxNavLink Href="@($"/posts/{post.Id}")" CssClass="p-0">@post.Title</HxNavLink>
-                                </h3>
-                                <p class="post-excerpt mb-0">@post.Body</p>
-                            </BodyTemplate>
-                        </HxCard>
+                        <HxCard><BodyTemplate>
+                            <div class="small text-body-secondary">@post.Year @post.Make @post.Model · @post.CreatedAt.LocalDateTime</div>
+                            <h3 class="h5 mt-1"><HxNavLink Href="@($"/posts/{post.Id}")" CssClass="p-0">@post.Title</HxNavLink></h3>
+                            <p class="post-excerpt mb-0">@post.Body</p>
+                        </BodyTemplate></HxCard>
                     }
                 </div>
             }
 
             <h2 class="h3">Comments</h2>
-            @if (_profile.Comments.Count == 0)
-            {
-                <p class="text-body-secondary">No comments yet.</p>
-            }
+            @if (_profile.Comments.Count == 0) { <p class="text-body-secondary mb-0">No comments yet.</p> }
             else
             {
                 <div class="vstack gap-2">
                     @foreach (var comment in _profile.Comments)
                     {
-                        <HxCard>
-                            <BodyTemplate>
-                                <div class="small text-body-secondary">@comment.CreatedAt.LocalDateTime</div>
-                                <div class="mb-2">@comment.Body</div>
-                                <HxNavLink Href="@($"/posts/{comment.PostId}")" CssClass="d-inline p-0">On @comment.PostTitle</HxNavLink>
-                            </BodyTemplate>
-                        </HxCard>
+                        <HxCard><BodyTemplate>
+                            <div class="small text-body-secondary">@comment.CreatedAt.LocalDateTime</div>
+                            <div class="mb-2">@comment.Body</div>
+                            <HxNavLink Href="@($"/posts/{comment.PostId}")" CssClass="d-inline p-0">On @comment.PostTitle</HxNavLink>
+                        </BodyTemplate></HxCard>
                     }
                 </div>
             }
         </div>
-        <div class="col-lg-5">
-            <div class="d-flex align-items-center justify-content-between">
-                <h2 class="h3">Garage</h2>
-            </div>
+        <div class="col-lg-5 profile-side-column">
             @if (IsOwner)
             {
-                <HxAutosuggest Placeholder="Honda Civic 2026"
-                               TItem="CarSearchResponse" TValue="CarSearchResponse"
-                               @bind-Value="_garageSelection"
-                               DataProvider="SuggestCarsAsync"
-                               TextSelector="CarLabel"
-                               ItemFromValueResolver="car => Task.FromResult(car)" MinimumLength="3" />
-                <HxButton CssClass="mt-2 mb-3" Text="Add to garage" Color="ThemeColor.Primary"
-                          Spinner="_saving"
-                          Enabled="@(_garageSelection is not null && !_saving)" OnClick="AddGarageCarAsync" />
+                <HxCard CssClass="border shadow-sm mb-3"><BodyTemplate>
+                    <HxCardTitle HtmlElement="h2" CssClass="h4">Your profile picture</HxCardTitle>
+                    <HxInputFile Label="Profile picture" OnChange="UploadAvatarAsync" Accept="image/jpeg,image/png,image/gif,image/webp" MaxFileSize="@ImageUploadLimits.MaxFileBytes" Enabled="!_uploadingAvatar" Hint="JPEG, PNG, GIF or WebP, up to 5 MB. A generated avatar is shown until you upload one." />
+                    @if (_profile.HasCustomAvatar)
+                    {
+                        <HxButton CssClass="mt-2" Text="Use Gravatar" Color="ThemeColor.Secondary" Outline="true" Enabled="!_uploadingAvatar" OnClick="DeleteAvatarAsync" />
+                    }
+                    @if (_uploadingAvatar)
+                    {
+                        <div class="upload-progress mt-2" role="status" aria-live="polite"><HxSpinner Color="ThemeColor.Primary" Size="SpinnerSize.Small" /><span>Uploading profile picture…</span></div>
+                    }
+                </BodyTemplate></HxCard>
             }
-            @if (_profile.Garage.Count == 0)
+
+            <h2 class="h3">Garage</h2>
+            @if (IsOwner)
             {
-                <div class="empty-state rounded-3 p-4 text-center">The garage is empty.</div>
+                <HxAutosuggest Placeholder="Honda Civic 2026" TItem="CarSearchResponse" TValue="CarSearchResponse" @bind-Value="_garageSelection" DataProvider="SuggestCarsAsync" TextSelector="CarLabel" ItemFromValueResolver="car => Task.FromResult(car)" MinimumLength="3" />
+                <HxButton CssClass="mt-2 mb-3" Text="Add to garage" Color="ThemeColor.Primary" Spinner="_saving" Enabled="@(_garageSelection is not null && !_saving)" OnClick="AddGarageCarAsync" />
             }
+            @if (_profile.Garage.Count == 0) { <div class="empty-state rounded-3 p-4 text-center">The garage is empty.</div> }
             else
             {
                 <div class="vstack gap-2">
                     @foreach (var car in _profile.Garage)
                     {
-                        <HxCard>
-                            <BodyTemplate>
-                                <HxNavLink Href="@GetVehicleDiscussionsUrl(car)"
-                                           CssClass="garage-car-link">
-                                    <img class="post-photo"
-                                         src="@Api.ResolveApiUrl(car.PhotoUrl)"
-                                         alt="@CarLabel(car.Make, car.Model, car.Year)"
-                                         loading="lazy" decoding="async" />
-                                    <strong>@car.Year @car.Make @car.Model</strong>
-                                </HxNavLink>
-                                @if (IsOwner)
-                                {
-                                    <div class="garage-card-body">
-                                        <div class="garage-card-controls">
-                                            <HxInputFile Label="Custom photo"
-                                                         CssClass="garage-photo-input"
-                                                         Accept="@ImageUploadLimits.AcceptedTypes"
-                                                         MaxFileSize="@ImageUploadLimits.MaxFileBytes"
-                                                         Enabled="@(_uploadingCarId != car.Id)"
-                                                         OnChange="args => UploadGaragePhotoAsync(car.Id, args)" />
-                                            @if (_uploadingCarId == car.Id)
-                                            {
-                                                <div class="upload-progress" role="status" aria-live="polite">
-                                                    <HxSpinner Color="ThemeColor.Primary" Size="SpinnerSize.Small" />
-                                                    <span>Uploading photo…</span>
-                                                </div>
-                                            }
-                                            <div class="garage-card-buttons">
-                                                @if (car.HasCustomPhoto)
-                                                {
-                                                    <HxButton Text="Revert to catalog photo" Color="ThemeColor.Secondary"
-                                                              Outline="true" Size="ButtonSize.Small"
-                                                              OnClick="() => DeleteGaragePhotoAsync(car.Id)" />
-                                                }
-                                                <HxButton Text="Remove car" Icon="BootstrapIcon.Trash"
-                                                          Color="ThemeColor.Danger" Outline="true"
-                                                          Size="ButtonSize.Small"
-                                                          OnClick="() => DeleteGarageCarAsync(car.Id)" />
-                                            </div>
-                                        </div>
+                        <HxCard><BodyTemplate>
+                            <HxNavLink Href="@GetVehicleDiscussionsUrl(car)" CssClass="garage-car-link">
+                                <img class="post-photo" src="@Api.ResolveApiUrl(car.PhotoUrl)" alt="@CarLabel(car.Make, car.Model, car.Year)" loading="lazy" decoding="async" />
+                                <strong>@car.Year @car.Make @car.Model</strong>
+                            </HxNavLink>
+                            @if (IsOwner)
+                            {
+                                <div class="garage-card-body"><div class="garage-card-controls">
+                                    <HxInputFile Label="Custom photo" CssClass="garage-photo-input" Accept="@ImageUploadLimits.AcceptedTypes" MaxFileSize="@ImageUploadLimits.MaxFileBytes" Enabled="@(_uploadingCarId != car.Id)" OnChange="args => UploadGaragePhotoAsync(car.Id, args)" />
+                                    @if (_uploadingCarId == car.Id)
+                                    {
+                                        <div class="upload-progress" role="status" aria-live="polite"><HxSpinner Color="ThemeColor.Primary" Size="SpinnerSize.Small" /><span>Uploading photo…</span></div>
+                                    }
+                                    <div class="garage-card-buttons">
+                                        @if (car.HasCustomPhoto)
+                                        {
+                                            <HxButton Text="Revert to catalog photo" Color="ThemeColor.Secondary" Outline="true" Size="ButtonSize.Small" OnClick="() => DeleteGaragePhotoAsync(car.Id)" />
+                                        }
+                                        <HxButton Text="Remove car" Icon="BootstrapIcon.Trash" Color="ThemeColor.Danger" Outline="true" Size="ButtonSize.Small" OnClick="() => DeleteGarageCarAsync(car.Id)" />
                                     </div>
-                                }
-                            </BodyTemplate>
-                        </HxCard>
+                                </div></div>
+                            }
+                        </BodyTemplate></HxCard>
                     }
                 </div>
             }

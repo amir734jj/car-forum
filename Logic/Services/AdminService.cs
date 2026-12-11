@@ -65,6 +65,7 @@ internal sealed class AdminService(
                         .Select([row => row.Id])
                         .Where(row => row.Id, WhereOperator.Equal, userId)
                         .Limit(1));
+
                 var exists = await context.ExecuteAsync(existsQuery, command => command.Connection.QuerySingleOrDefaultAsync<Guid?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.UpdateRoleAsync");
                 if (exists is null)
                 {
@@ -78,6 +79,7 @@ internal sealed class AdminService(
                             row => row.RoleName,
                             WhereOperator.In,
                             new[] { RoleNames.Admin, RoleNames.User }));
+
                 await context.ExecuteAsync(removeRole, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.UpdateRoleAsync");
                 var addRole = database.Build(builder =>
                     builder.CreateInsert<UserRoleRow>()
@@ -86,12 +88,14 @@ internal sealed class AdminService(
                         .Value(
                             row => row.RoleName,
                             isAdmin ? RoleNames.Admin : RoleNames.User));
+
                 await context.ExecuteAsync(addRole, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.UpdateRoleAsync");
 
                 var updateSecurityStamp = database.Build(builder =>
                     builder.CreateUpdate<UserRow>()
                         .Set(row => row.SecurityStamp, Guid.NewGuid().ToString("N"))
                         .Where(row => row.Id, WhereOperator.Equal, userId));
+
                 await context.ExecuteAsync(updateSecurityStamp, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.UpdateRoleAsync");
 
                 return true;
@@ -106,6 +110,7 @@ internal sealed class AdminService(
             .Set(row => row.IsDisabled, isDisabled)
             .Set(row => row.SecurityStamp, Guid.NewGuid().ToString("N"))
             .Where(row => row.Id, WhereOperator.Equal, userId));
+
         return await database.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.UpdateUserDisabledAsync") > 0;
     }
 
@@ -121,6 +126,7 @@ internal sealed class AdminService(
                     builder.CreateSelect<CommentRow>()
                         .Select([row => row.Id])
                         .Where(row => row.PostId, WhereOperator.Equal, postId));
+
                 var commentIds = (await context.ExecuteAsync(commentIdsQuery, command => command.Connection.QueryAsync<Guid>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.DeletePostAsync")).ToArray();
                 if (commentIds.Length > 0)
                 {
@@ -129,20 +135,24 @@ internal sealed class AdminService(
                     var deleteCommentLikes = database.Build(builder =>
                         builder.CreateDelete<CommentLikeRow>()
                             .Where(row => row.CommentId, WhereOperator.In, commentIds));
+
                     await context.ExecuteAsync(deleteCommentLikes, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.DeletePostAsync");
                 }
                 var deletePostLikes = database.Build(builder =>
                     builder.CreateDelete<PostLikeRow>()
                         .Where(row => row.PostId, WhereOperator.Equal, postId));
+
                 await context.ExecuteAsync(deletePostLikes, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.DeletePostAsync");
                 var deleteComments = database.Build(builder =>
                     builder.CreateDelete<CommentRow>()
                         .Where(row => row.PostId, WhereOperator.Equal, postId));
+
                 await context.ExecuteAsync(deleteComments, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.DeletePostAsync");
 
                 var deletePost = database.Build(builder =>
                     builder.CreateDelete<PostRow>()
                         .Where(row => row.Id, WhereOperator.Equal, postId));
+
                 return await context.ExecuteAsync(deletePost, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.DeletePostAsync") > 0;
             },
             cancellationToken, name: "AdminService.DeletePostAsync");
@@ -158,10 +168,12 @@ internal sealed class AdminService(
             var deleteLikes = database.Build(builder =>
                 builder.CreateDelete<CommentLikeRow>()
                     .Where(row => row.CommentId, WhereOperator.Equal, commentId));
+
             await context.ExecuteAsync(deleteLikes, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.DeleteCommentAsync");
             var query = database.Build(builder =>
                 builder.CreateDelete<CommentRow>()
                     .Where(row => row.Id, WhereOperator.Equal, commentId));
+
             return await context.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.DeleteCommentAsync") > 0;
         }, cancellationToken, name: "AdminService.DeleteCommentAsync");
     }

@@ -48,6 +48,13 @@ internal sealed class BrandingEndpointRegistrar : IEndpointRegistrar
 }
 
 [Endpoint]
+internal sealed class TopCarsEndpointRegistrar : IEndpointRegistrar
+{
+    public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>
+        TopCarsEndpoints.MapTopCarsEndpoints(endpoints);
+}
+
+[Endpoint]
 internal sealed class UserEndpointRegistrar : IEndpointRegistrar
 {
     public static void MapEndpoints(IEndpointRouteBuilder endpoints) =>

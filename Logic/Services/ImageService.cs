@@ -49,6 +49,7 @@ internal sealed class ImageService(
         var previousQuery = database.Build(builder => builder.CreateSelect<UserRow>()
             .Select([row => row.AvatarObjectKey])
             .Where(row => row.Id, WhereOperator.Equal, ownerId));
+
         var previousKey = await database.ExecuteAsync(previousQuery, command => command.Connection.QuerySingleOrDefaultAsync<string?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.UploadAvatarAsync");
 
         await using var stream = new MemoryStream(content, writable: false);
@@ -86,6 +87,7 @@ internal sealed class ImageService(
         var query = database.Build(builder => builder.CreateSelect<UserRow>()
             .Select([row => row.AvatarObjectKey])
             .Where(row => row.Id, WhereOperator.Equal, userId));
+
         var key = await database.ExecuteAsync(query, command => command.Connection.QuerySingleOrDefaultAsync<string?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.OpenAvatarAsync");
         return string.IsNullOrWhiteSpace(key)
             ? null
@@ -98,6 +100,7 @@ internal sealed class ImageService(
         var select = database.Build(builder => builder.CreateSelect<UserRow>()
             .Select([row => row.AvatarObjectKey])
             .Where(row => row.Id, WhereOperator.Equal, ownerId));
+
         var key = await database.ExecuteAsync(select, command => command.Connection.QuerySingleOrDefaultAsync<string?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.DeleteAvatarAsync");
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -108,6 +111,7 @@ internal sealed class ImageService(
             .Set(row => row.AvatarObjectKey, null)
             .Where(row => row.Id, WhereOperator.Equal, ownerId)
             .AndWhere(row => row.AvatarObjectKey, WhereOperator.Equal, key));
+
         if (await database.ExecuteAsync(update, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.DeleteAvatarAsync") != 1)
         {
             return false;
@@ -126,21 +130,22 @@ internal sealed class ImageService(
         }
 
         var existingQuery = database.Build(builder => builder.CreateSelect<GarageCarRow>()
-            .Select([row => row.CustomPhotoObjectKey])
+            .Select(row => row.Id, row => row.CustomPhotoObjectKey)
             .Where(row => row.Id, WhereOperator.Equal, carId)
             .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
-        var previousKey = await database.ExecuteAsync(existingQuery, command => command.Connection.QuerySingleOrDefaultAsync<string?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.UploadGaragePhotoAsync");
 
-        var ownershipQuery = database.Build(builder => builder.CreateSelect<GarageCarRow>()
-            .Select([row => row.Id])
-            .Where(row => row.Id, WhereOperator.Equal, carId)
-            .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
-        var ownsCar = await database.ExecuteAsync(ownershipQuery, command => command.Connection.QuerySingleOrDefaultAsync<Guid?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.UploadGaragePhotoAsync");
-        if (ownsCar is null)
+        var existing = await database.ExecuteAsync(
+            existingQuery,
+            command => command.Connection.QuerySingleOrDefaultAsync<GaragePhotoRow>(
+                command.Sql, command.Parameters, command.Transaction),
+            cancellationToken,
+            name: "ImageService.UploadGaragePhotoAsync");
+        if (existing is null)
         {
             throw new ImageValidationException("The garage car was not found.");
         }
 
+        var previousKey = existing.CustomPhotoObjectKey;
         var (contentType, extension) = Identify(content);
         var key = $"car-forum/garage/{ownerId:N}/{carId:N}-{Guid.NewGuid():N}.{extension}";
         await using var stream = new MemoryStream(content, writable: false);
@@ -172,6 +177,7 @@ internal sealed class ImageService(
         var query = database.Build(builder => builder.CreateSelect<GarageCarRow>()
             .Select([row => row.CustomPhotoObjectKey])
             .Where(row => row.Id, WhereOperator.Equal, carId));
+
         var key = await database.ExecuteAsync(query, command => command.Connection.QuerySingleOrDefaultAsync<string?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.OpenGaragePhotoAsync");
         return string.IsNullOrWhiteSpace(key)
             ? null
@@ -185,6 +191,7 @@ internal sealed class ImageService(
             .Select([row => row.CustomPhotoObjectKey])
             .Where(row => row.Id, WhereOperator.Equal, carId)
             .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
+
         var key = await database.ExecuteAsync(query, command => command.Connection.QuerySingleOrDefaultAsync<string?>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.DeleteGaragePhotoAsync");
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -195,6 +202,7 @@ internal sealed class ImageService(
             .Set(row => row.CustomPhotoObjectKey, null)
             .Where(row => row.Id, WhereOperator.Equal, carId)
             .AndWhere(row => row.UserId, WhereOperator.Equal, ownerId));
+
         await database.ExecuteAsync(update, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.DeleteGaragePhotoAsync");
         await DeleteUnreferencedObjectAsync(key);
         return true;
@@ -269,6 +277,7 @@ internal sealed class ImageService(
             .Values(attachments)
             .OnConflict(row => row.ObjectKey)
             .DoNothing());
+
         if (await context.ExecuteAsync(insert, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.AttachAsync") != attachments.Count)
         {
             throw new ImageValidationException(
@@ -284,6 +293,7 @@ internal sealed class ImageService(
             .Where(row => row.TargetType, WhereOperator.Equal, type)
             .AndWhere(row => row.TargetId, WhereOperator.Equal, targetId)
             .OrderBy(row => row.CreatedAt));
+
         var keys = await database.ExecuteAsync(query, command => command.Connection.QueryAsync<string>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.GetAsync");
         return keys.Select(key => new ImageResponse(key, ImageUrl(key))).ToArray();
     }
@@ -303,6 +313,7 @@ internal sealed class ImageService(
             .Where(row => row.TargetType, WhereOperator.Equal, type)
             .AndWhere(row => row.TargetId, WhereOperator.In, targetIds)
             .OrderBy(row => row.CreatedAt));
+
         var rows = await database.ExecuteAsync(query, command => command.Connection.QueryAsync<AttachmentReadRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.GetManyAsync");
         var images = rows
             .GroupBy(row => row.TargetId)
@@ -326,6 +337,7 @@ internal sealed class ImageService(
         var query = database.Build(builder => builder.CreateDelete<AttachmentRow>()
             .Where(row => row.TargetType, WhereOperator.Equal, type)
             .AndWhere(row => row.TargetId, WhereOperator.In, targetIds));
+
         await context.ExecuteAsync(query, command => command.Connection.ExecuteAsync(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "ImageService.DeleteAttachmentsAsync");
     }
 
@@ -367,10 +379,59 @@ internal sealed class ImageService(
 
         var expirationCutoff = DateTimeOffset.UtcNow.AddHours(-25);
         var deletedCount = 0;
+        var candidates = new List<ImageObjectInfo>(100);
         await foreach (var image in storage.ListImagesAsync(cancellationToken))
         {
-            if (image.LastModified > expirationCutoff ||
-                await IsAttachedAsync(image.Key, cancellationToken))
+            if (image.LastModified > expirationCutoff)
+            {
+                continue;
+            }
+
+            candidates.Add(image);
+            if (candidates.Count == 100)
+            {
+                deletedCount += await DeleteUnattachedImagesAsync(candidates, cancellationToken);
+                candidates.Clear();
+                if (deletedCount >= 100)
+                {
+                    break;
+                }
+            }
+        }
+
+        if (deletedCount < 100 && candidates.Count > 0)
+        {
+            deletedCount += await DeleteUnattachedImagesAsync(
+                candidates,
+                cancellationToken,
+                100 - deletedCount);
+        }
+    }
+
+    private async Task<int> DeleteUnattachedImagesAsync(
+        IReadOnlyCollection<ImageObjectInfo> candidates,
+        CancellationToken cancellationToken,
+        int limit = 100)
+    {
+        var query = database.Build(builder => builder.CreateSelect<AttachmentRow>()
+            .Select([row => row.ObjectKey])
+            .Where(
+                row => row.ObjectKey,
+                WhereOperator.In,
+                candidates.Select(image => image.Key)));
+
+        var attachedKeys = (await database.ExecuteAsync(
+            query,
+            command => command.Connection.QueryAsync<string>(
+                command.Sql, command.Parameters, command.Transaction),
+            cancellationToken,
+            name: "ImageService.CleanupAsync"))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var deletedCount = 0;
+        foreach (var image in candidates)
+        {
+            if (attachedKeys.Contains(image.Key) || deletedCount >= limit)
             {
                 continue;
             }
@@ -378,10 +439,7 @@ internal sealed class ImageService(
             try
             {
                 await storage.DeleteAsync(image.Key, cancellationToken);
-                if (++deletedCount == 100)
-                {
-                    break;
-                }
+                deletedCount++;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -389,9 +447,14 @@ internal sealed class ImageService(
             }
             catch (Exception exception)
             {
-                logger.LogError(exception, "Unable to clean up image {ObjectKey}; it will be retried.", image.Key);
+                logger.LogError(
+                    exception,
+                    "Unable to clean up image {ObjectKey}; it will be retried.",
+                    image.Key);
             }
         }
+
+        return deletedCount;
     }
 
     private static (string ContentType, string Extension) Identify(byte[] content)
