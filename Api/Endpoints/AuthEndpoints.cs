@@ -1,9 +1,7 @@
 using Models;
-using Logic.Services;
 using Shared;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
-using Logic.Interfaces;
 using Models.Entities;
 
 namespace Api.Endpoints;

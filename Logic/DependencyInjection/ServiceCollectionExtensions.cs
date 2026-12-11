@@ -1,11 +1,8 @@
-using Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Identity;
 using ServiceScan.SourceGenerator;
 using Logic.Services;
-using Logic.Interfaces;
 using Data;
-using Logic.Interfaces;
 using Models.Entities;
 
 namespace Logic.DependencyInjection;

@@ -1,7 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 
-using Shared;
-
 namespace Shared.Attributes;
 
 public sealed class CurrentYearRangeAttribute : ValidationAttribute

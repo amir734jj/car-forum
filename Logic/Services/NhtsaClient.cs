@@ -1,4 +1,3 @@
-using Logic.DependencyInjection;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Logic.Services;

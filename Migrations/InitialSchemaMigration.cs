@@ -1,6 +1,5 @@
 ﻿using Data;
 using Models;
-using Models.Entities;
 using SqlQueryBuilderAot.Enums;
 
 namespace Migrations;

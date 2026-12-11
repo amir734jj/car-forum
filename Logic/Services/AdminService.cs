@@ -1,9 +1,6 @@
 using Data;
-using Logic.DependencyInjection;
 using Models;
 using Shared;
-using Logic.Interfaces;
-using Models.Entities;
 using SqlQueryBuilderAot.Enums;
 
 namespace Logic.Services;

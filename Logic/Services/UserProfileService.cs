@@ -1,9 +1,6 @@
 using Data;
 using System.Security.Cryptography;
 using System.Text;
-using Logic.DependencyInjection;
-using Logic.Interfaces;
-using Models.Entities;
 using Shared;
 using SqlQueryBuilderAot.Enums;
 

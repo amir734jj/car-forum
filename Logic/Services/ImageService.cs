@@ -1,10 +1,7 @@
 using Data;
 using FileSignatures;
 using FileSignatures.Formats;
-using Logic.DependencyInjection;
-using Logic.Interfaces;
 using Microsoft.Extensions.Logging;
-using Models.Entities;
 using Shared;
 using SqlQueryBuilderAot.Enums;
 

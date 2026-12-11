@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using SqlQueryBuilderAot;
 using SqlQueryBuilderAot.Caching.Metadata;
 using SqlQueryBuilderAot.Caching.Query;
 using SqlQueryBuilderAot.Dialects;

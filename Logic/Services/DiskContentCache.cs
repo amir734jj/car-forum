@@ -1,5 +1,3 @@
-using Logic.Interfaces;
-
 namespace Logic.Services;
 
 public sealed record DiskContentCacheEntry(string Path, string ContentType);

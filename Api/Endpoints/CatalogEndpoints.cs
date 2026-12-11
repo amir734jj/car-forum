@@ -1,6 +1,5 @@
 using Shared;
 using Logic.Services;
-using Logic.Interfaces;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Api.Endpoints;

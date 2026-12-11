@@ -1,8 +1,4 @@
-using Models;
-using Migrations.Interfaces;
 using Data;
-using Dapper;
-using Models.Entities;
 using SqlQueryBuilderAot.Enums;
 
 namespace Migrations;

@@ -1,5 +1,4 @@
 using System.Data.Common;
-using Dapper;
 using Data.Extensions;
 using Data.Interfaces;
 using Microsoft.Extensions.Logging;

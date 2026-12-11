@@ -2,7 +2,6 @@ using System.Net;
 using Refit;
 using Shared;
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.Configuration;
 using System.Text.Json;
 
 namespace UI.Services;

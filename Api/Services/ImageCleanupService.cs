@@ -1,5 +1,3 @@
-using Logic.Interfaces;
-
 namespace Api.Services;
 
 internal sealed class ImageCleanupService(

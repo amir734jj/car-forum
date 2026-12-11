@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Identity;
 using Data;
-using Logic.DependencyInjection;
 using Models;
 using Models.Entities;
 using Npgsql;

@@ -1,5 +1,4 @@
 using Data;
-using Models.Entities;
 using Shared;
 
 namespace Logic.Interfaces;

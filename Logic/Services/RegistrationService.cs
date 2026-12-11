@@ -1,12 +1,9 @@
 using Models;
 using Npgsql;
 using Data;
-using Logic.DependencyInjection;
 using Shared;
-using Logic.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Models.Entities;
-using SqlQueryBuilderAot.Enums;
 
 namespace Logic.Services;
 

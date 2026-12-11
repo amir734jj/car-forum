@@ -1,5 +1,3 @@
-using Logic.DependencyInjection;
-using Api.Endpoints.Interfaces;
 using ServiceScan.SourceGenerator;
 
 namespace Api.Endpoints;
