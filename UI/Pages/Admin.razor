@@ -93,11 +93,14 @@ else
                                                       Enabled="@(_updatingUserId is null)"
                                                       OnClick="() => ToggleRoleAsync(user)" />
                                         }
-                                        <HxButton Text="View as"
-                                                  Outline="true" Color="ThemeColor.Primary"
-                                                  Size="ButtonSize.Small"
-                                                  Enabled="@(_updatingUserId is null && !user.IsDisabled)"
-                                                  OnClick="() => ViewAsAsync(user)" />
+                                        @if (user.Id != State.CurrentUser?.Id)
+                                        {
+                                            <HxButton Text="View as"
+                                                      Outline="true" Color="ThemeColor.Primary"
+                                                      Size="ButtonSize.Small"
+                                                      Enabled="@(_updatingUserId is null && !user.IsDisabled)"
+                                                      OnClick="() => ViewAsAsync(user)" />
+                                        }
                                         <HxButton Text="@(user.IsDisabled ? "Enable" : "Disable")"
                                                   Outline="true"
                                                   Color="@(user.IsDisabled ? ThemeColor.Success : ThemeColor.Danger)"
