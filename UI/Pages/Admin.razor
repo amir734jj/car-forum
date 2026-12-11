@@ -80,34 +80,36 @@ else
                             <HxGridColumn HeaderText="Status" ItemTextSelector="@(user => user.IsDisabled ? "Disabled" : "Active")" />
                             <HxGridColumn ItemCssClass="text-end">
                                 <ItemTemplate Context="user">
-                                    <div class="d-flex align-items-center justify-content-end gap-2">
-                                        @if (user.Id == State.CurrentUser?.Id)
-                                        {
-                                            <HxBadge Color="ThemeColor.Secondary">Current user</HxBadge>
-                                        }
-                                        else
-                                        {
-                                            <HxButton Text="@(user.IsAdmin ? "Demote" : "Promote")"
-                                                      Outline="true" Color="ThemeColor.Secondary"
-                                                      Size="ButtonSize.Small"
-                                                      Enabled="@(_updatingUserId is null)"
-                                                      OnClick="() => ToggleRoleAsync(user)" />
-                                        }
-                                        @if (user.Id != State.CurrentUser?.Id)
-                                        {
-                                            <HxButton Text="View as"
-                                                      Outline="true" Color="ThemeColor.Primary"
-                                                      Size="ButtonSize.Small"
-                                                      Enabled="@(_updatingUserId is null && !user.IsDisabled)"
-                                                      OnClick="() => ViewAsAsync(user)" />
-                                        }
-                                        <HxButton Text="@(user.IsDisabled ? "Enable" : "Disable")"
-                                                  Outline="true"
-                                                  Color="@(user.IsDisabled ? ThemeColor.Success : ThemeColor.Danger)"
-                                                  Size="ButtonSize.Small"
-                                                  Enabled="@(_updatingUserId is null && user.Id != State.CurrentUser?.Id)"
-                                                  OnClick="() => ToggleDisabledAsync(user)" />
-                                    </div>
+                                    @if (user.Id == State.CurrentUser?.Id)
+                                    {
+                                        <HxBadge Color="ThemeColor.Secondary">Current user</HxBadge>
+                                    }
+                                    else
+                                    {
+                                        <HxDropdownButtonGroup>
+                                            <HxDropdownToggleButton Text="Actions"
+                                                                    Outline="true"
+                                                                    Color="ThemeColor.Secondary"
+                                                                    Size="ButtonSize.Small"
+                                                                    Enabled="@(_updatingUserId is null)" />
+                                            <HxDropdownMenu CssClass="dropdown-menu-end">
+                                                <HxDropdownItem Enabled="@(_updatingUserId is null)"
+                                                                OnClick="() => ToggleRoleAsync(user)">
+                                                    @(user.IsAdmin ? "Demote" : "Promote")
+                                                </HxDropdownItem>
+                                                <HxDropdownItem Enabled="@(_updatingUserId is null && !user.IsDisabled)"
+                                                                OnClick="() => ViewAsAsync(user)">
+                                                    View as
+                                                </HxDropdownItem>
+                                                <HxDropdownDivider />
+                                                <HxDropdownItem CssClass="@(user.IsDisabled ? "text-success" : "text-danger")"
+                                                                Enabled="@(_updatingUserId is null)"
+                                                                OnClick="() => ToggleDisabledAsync(user)">
+                                                    @(user.IsDisabled ? "Enable" : "Disable")
+                                                </HxDropdownItem>
+                                            </HxDropdownMenu>
+                                        </HxDropdownButtonGroup>
+                                    }
                                 </ItemTemplate>
                             </HxGridColumn>
                         </Columns>
