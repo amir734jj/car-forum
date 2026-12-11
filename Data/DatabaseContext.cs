@@ -65,7 +65,7 @@ public sealed class DatabaseContext(
     {
         if (logger.IsEnabled(LogLevel.Debug))
         {
-            logger.LogDebug(
+            logger.LogInformation(
                 "Executing SQL [{OperationName}]:{NewLine}{Sql}",
                 name ?? _transactionName ?? "unnamed",
                 Environment.NewLine,
