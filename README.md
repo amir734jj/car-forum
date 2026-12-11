@@ -32,10 +32,10 @@ Mount `/app/data` to persist the vehicle-photo cache.
 For uploads, configure:
 
 ```text
-S3_ENDPOINT=https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com
-S3_ACCESS_KEY=YOUR_R2_ACCESS_KEY_ID
-S3_SECRET_KEY=YOUR_R2_SECRET_ACCESS_KEY
-S3_REGION=auto
+SPACES_ENDPOINT=https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com
+SPACES_KEY=YOUR_R2_ACCESS_KEY_ID
+SPACES_SECRET=YOUR_R2_SECRET_ACCESS_KEY
+SPACES_REGION=auto
 ```
 
 Create a private `car-forum` R2 bucket and an S3 API token with read/write

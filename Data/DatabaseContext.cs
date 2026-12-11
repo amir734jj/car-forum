@@ -66,15 +66,12 @@ public sealed class DatabaseContext(
         if (logger.IsEnabled(LogLevel.Debug))
         {
             logger.LogDebug(
-                "Executing SQL{OperationName}:{NewLine}{Sql}",
-                FormatOperationName(name ?? _transactionName),
+                "Executing SQL [{OperationName}]:{NewLine}{Sql}",
+                name ?? _transactionName ?? "unnamed",
                 Environment.NewLine,
                 query.ToString(formatted: false, inlineParameters: false));
         }
     }
-
-    private static string? FormatOperationName(string? name) =>
-        string.IsNullOrWhiteSpace(name) ? null : $" [{name.Trim()}]";
 
     public async Task<T> ExecuteInTransactionAsync<T>(
         Func<DatabaseContext, Task<T>> action,

@@ -19,13 +19,14 @@ public sealed class S3ImageObjectStorage : IImageObjectStorage, IDisposable
     public S3ImageObjectStorage(
         IConfiguration configuration, ILogger<S3ImageObjectStorage> logger)
     {
-        var endpoint = configuration["S3_ENDPOINT"];
-        var key = configuration["S3_ACCESS_KEY"];
-        var secret = configuration["S3_SECRET_KEY"];
+        var endpoint = configuration["SPACES_ENDPOINT"];
+        var key = configuration["SPACES_KEY"];
+        var secret = configuration["SPACES_SECRET"];
         if (string.IsNullOrWhiteSpace(endpoint) ||
             string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(secret))
         {
-            logger.LogWarning("Image uploads are unavailable. Set S3_ENDPOINT, S3_ACCESS_KEY and S3_SECRET_KEY.");
+            logger.LogWarning(
+                "Image uploads are unavailable. Set SPACES_ENDPOINT, SPACES_KEY and SPACES_SECRET.");
             return;
         }
 
@@ -33,12 +34,13 @@ public sealed class S3ImageObjectStorage : IImageObjectStorage, IDisposable
             uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo) ||
             !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
         {
-            logger.LogError("S3_ENDPOINT must be an HTTPS endpoint without credentials, query or fragment.");
+            logger.LogError(
+                "SPACES_ENDPOINT must be an HTTPS endpoint without credentials, query or fragment.");
             return;
         }
 
         var serviceUrl = new UriBuilder(uri) { Path = "", Query = "", Fragment = "" }.Uri;
-        var signingRegion = configuration["S3_REGION"] ?? "auto";
+        var signingRegion = configuration["SPACES_REGION"] ?? "auto";
 
         _client = new AmazonS3Client(key, secret, new AmazonS3Config
         {
@@ -194,7 +196,8 @@ public sealed class S3ImageObjectStorage : IImageObjectStorage, IDisposable
     }
 
     private AmazonS3Client Client => _client ??
-        throw new InvalidOperationException("Image storage is not configured. Check the S3 environment variables.");
+        throw new InvalidOperationException(
+            "Image storage is not configured. Check the SPACES environment variables.");
 
     public void Dispose() => _client?.Dispose();
 }
