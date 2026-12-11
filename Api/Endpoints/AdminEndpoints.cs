@@ -51,6 +51,59 @@ internal static class AdminEndpoints
             .WithSummary("Delete a comment")
             .WithDescription("Administrators can permanently delete an individual comment.");
 
+        group.MapPost("/users/{id:guid}/view-as", async Task<Results<
+                Ok<ViewAsResponse>, NotFound, BadRequest<string>>> (
+            Guid id,
+            HttpContext context,
+            UserManager<ApplicationUser> users,
+            IJwtTokenService tokens,
+            CancellationToken cancellationToken) =>
+        {
+            var actor = await users.GetUserAsync(context.User);
+            if (actor is null)
+            {
+                return TypedResults.NotFound();
+            }
+            if (context.User.FindFirstValue(IJwtTokenService.ViewAsAdminClaimType) is not null)
+            {
+                return TypedResults.BadRequest("Nested view-as sessions are not allowed.");
+            }
+            if (actor.Id == id)
+            {
+                return TypedResults.BadRequest("You cannot view as your own account.");
+            }
+
+            var target = await users.FindByIdAsync(id.ToString());
+            if (target is null)
+            {
+                return TypedResults.NotFound();
+            }
+            if (target.IsDisabled)
+            {
+                return TypedResults.BadRequest("Disabled accounts cannot be used for view-as sessions.");
+            }
+            if (string.IsNullOrWhiteSpace(actor.SecurityStamp))
+            {
+                return TypedResults.BadRequest("The administrator session is no longer valid.");
+            }
+
+            var user = new UserResponse(
+                target.Id,
+                target.Email ?? "",
+                target.DisplayName,
+                target.Bio ?? "",
+                AvatarUrls.ForUser(target.Id, target.AvatarObjectKey),
+                await users.IsInRoleAsync(target, RoleNames.Admin),
+                true);
+            var accessToken = await tokens.CreateTokenAsync(
+                target,
+                cancellationToken,
+                actor.Id,
+                actor.SecurityStamp);
+            return TypedResults.Ok(new ViewAsResponse(user, accessToken));
+        })
+            .WithSummary("View the forum as another user");
+
         group.MapGet("/users", async (
             IAdminService adminService,
             CancellationToken cancellationToken) =>

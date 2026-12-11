@@ -45,6 +45,20 @@
             </div>
         </HxNavbarCollapse>
     </HxNavbar>
+    @if (State.CurrentUser?.IsViewingAs == true)
+    {
+        <div class="border-bottom bg-warning-subtle">
+            <div class="container py-2 d-flex align-items-center justify-content-between gap-3">
+                <span>
+                    <strong>Viewing as:</strong> @State.CurrentUser.DisplayName
+                </span>
+                <HxButton Text="Go back"
+                          Color="ThemeColor.Dark"
+                          Size="ButtonSize.Small"
+                          OnClick="RestoreViewAsAsync" />
+            </div>
+        </div>
+    }
     @if (!string.IsNullOrWhiteSpace(_sessionError))
     {
         <div class="container mt-3">
@@ -77,6 +91,19 @@
     {
         await State.LogoutAsync();
         Navigation.NavigateTo("/");
+    }
+
+    private async Task RestoreViewAsAsync()
+    {
+        try
+        {
+            await State.RestoreViewAsAsync();
+            Navigation.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            _sessionError = ex.Message;
+        }
     }
 
     private void OnStateChanged()

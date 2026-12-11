@@ -9,6 +9,7 @@ namespace Api.Serialization;
 [JsonSerializable(typeof(CarSearchResponse[]))]
 [JsonSerializable(typeof(UserResponse))]
 [JsonSerializable(typeof(AuthResponse))]
+[JsonSerializable(typeof(ViewAsResponse))]
 [JsonSerializable(typeof(PostResponse[]))]
 [JsonSerializable(typeof(IReadOnlyList<PostResponse>))]
 [JsonSerializable(typeof(PostDetailsResponse))]

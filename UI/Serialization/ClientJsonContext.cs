@@ -11,6 +11,7 @@ namespace UI.Serialization;
 [JsonSerializable(typeof(ChangePasswordRequest))]
 [JsonSerializable(typeof(UserResponse))]
 [JsonSerializable(typeof(AuthResponse))]
+[JsonSerializable(typeof(ViewAsResponse))]
 [JsonSerializable(typeof(RegistrationErrorResponse))]
 [JsonSerializable(typeof(VehicleMakeResponse[]))]
 [JsonSerializable(typeof(CarSearchResponse[]))]

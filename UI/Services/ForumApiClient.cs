@@ -161,6 +161,24 @@ internal sealed class ForumApiClient(
         await response.EnsureSuccessfulAsync();
     }
 
+    public async Task<ViewAsResponse> ViewAsUserAsync(Guid userId)
+    {
+        using var response = await api.ViewAsUserAsync(userId);
+        await response.EnsureSuccessfulAsync();
+        var viewAs = response.Content!;
+        await tokens.SetAsync(viewAs.AccessToken);
+        return viewAs;
+    }
+
+    public async Task<AuthResponse> RestoreViewAsAsync()
+    {
+        using var response = await api.RestoreViewAsAsync();
+        await response.EnsureSuccessfulAsync();
+        var auth = response.Content!;
+        await tokens.SetAsync(auth.AccessToken);
+        return auth;
+    }
+
     public async Task<UserProfileResponse?> GetUserProfileAsync(
         Guid id, CancellationToken cancellationToken = default)
     {
@@ -273,6 +291,12 @@ internal sealed class ForumAppState(ForumApiClient api, AccessTokenStore tokens)
 
     public async Task RegisterAsync(RegisterRequest request) =>
         SetUser((await api.RegisterAsync(request)).User);
+
+    public async Task ViewAsAsync(Guid userId) =>
+        SetUser((await api.ViewAsUserAsync(userId)).User);
+
+    public async Task RestoreViewAsAsync() =>
+        SetUser((await api.RestoreViewAsAsync()).User);
 
     public void UpdateCurrentUser(UserResponse user) => SetUser(user);
 

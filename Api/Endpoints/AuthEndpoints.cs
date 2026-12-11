@@ -3,6 +3,7 @@ using Shared;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Models.Entities;
+using System.Security.Claims;
 
 namespace Api.Endpoints;
 
@@ -56,6 +57,39 @@ internal static class AuthEndpoints
           .RequireAuthorization()
           .WithSummary("Sign out");
 
+        group.MapPost("/view-as/restore", async Task<Results<
+                Ok<AuthResponse>, UnauthorizedHttpResult, BadRequest<string>>> (
+            HttpContext context,
+            UserManager<ApplicationUser> userManager,
+            IJwtTokenService tokens,
+            CancellationToken cancellationToken) =>
+        {
+            var viewAsAdminId = context.User.FindFirstValue(IJwtTokenService.ViewAsAdminClaimType);
+            var viewAsAdminSecurityStamp =
+                context.User.FindFirstValue(IJwtTokenService.ViewAsAdminSecurityStampClaimType);
+            if (!Guid.TryParse(viewAsAdminId, out var adminId)
+                || string.IsNullOrWhiteSpace(viewAsAdminSecurityStamp))
+            {
+                return TypedResults.BadRequest("This is not a view-as session.");
+            }
+
+            var admin = await userManager.FindByIdAsync(adminId.ToString());
+            if (admin is null || admin.IsDisabled
+                || !await userManager.IsInRoleAsync(admin, RoleNames.Admin)
+                || !string.Equals(
+                    admin.SecurityStamp,
+                    viewAsAdminSecurityStamp,
+                    StringComparison.Ordinal))
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            return TypedResults.Ok(new AuthResponse(
+                await ToResponseAsync(admin, userManager),
+                await tokens.CreateTokenAsync(admin, cancellationToken)));
+        }).RequireAuthorization()
+          .WithSummary("Restore the administrator session from view-as");
+
         group.MapGet("/me", async Task<Results<
                 Ok<UserResponse>, UnauthorizedHttpResult>> (
             HttpContext context,
@@ -64,7 +98,10 @@ internal static class AuthEndpoints
             var user = await userManager.GetUserAsync(context.User);
             return user is null
                 ? TypedResults.Unauthorized()
-                : TypedResults.Ok(await ToResponseAsync(user, userManager));
+                : TypedResults.Ok(await ToResponseAsync(
+                    user,
+                    userManager,
+                    context.User.FindFirstValue(IJwtTokenService.ViewAsAdminClaimType) is not null));
         }).RequireAuthorization()
           .WithSummary("Get the current user");
 
@@ -137,8 +174,11 @@ internal static class AuthEndpoints
         string.Join(" ", result.Errors.Select(error => error.Description));
 
     private static async Task<UserResponse> ToResponseAsync(
-        ApplicationUser user, UserManager<ApplicationUser> userManager) =>
+        ApplicationUser user,
+        UserManager<ApplicationUser> userManager,
+        bool isViewingAs = false) =>
         new(user.Id, user.Email ?? "", user.DisplayName,
             user.Bio ?? "", AvatarUrls.ForUser(user.Id, user.AvatarObjectKey),
-            await userManager.IsInRoleAsync(user, RoleNames.Admin));
+            await userManager.IsInRoleAsync(user, RoleNames.Admin),
+            isViewingAs);
 }

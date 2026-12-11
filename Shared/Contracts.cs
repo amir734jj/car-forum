@@ -50,10 +50,14 @@ public sealed record ChangePasswordRequest
 
 /// <summary>The signed-in user's profile and avatar.</summary>
 public sealed record UserResponse(
-    Guid Id, string Email, string DisplayName, string Bio, string AvatarUrl, bool IsAdmin);
+    Guid Id, string Email, string DisplayName, string Bio, string AvatarUrl, bool IsAdmin,
+    bool IsViewingAs = false);
 
 /// <summary>A signed-in user and bearer token returned by authentication endpoints.</summary>
 public sealed record AuthResponse(UserResponse User, string AccessToken);
+
+/// <summary>A target user's account and access token created for an administrator.</summary>
+public sealed record ViewAsResponse(UserResponse User, string AccessToken);
 
 /// <summary>Describes a registration failure.</summary>
 public sealed record RegistrationErrorResponse(string? Error);

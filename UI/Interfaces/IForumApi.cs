@@ -114,6 +114,14 @@ internal interface IForumApi
         [Body] UpdateUserDisabledRequest request,
         CancellationToken cancellationToken = default);
 
+    [Post("/api/admin/users/{userId}/view-as")]
+    Task<ApiResponse<ViewAsResponse>> ViewAsUserAsync(
+        Guid userId, CancellationToken cancellationToken = default);
+
+    [Post("/api/auth/view-as/restore")]
+    Task<ApiResponse<AuthResponse>> RestoreViewAsAsync(
+        CancellationToken cancellationToken = default);
+
     [Get("/api/users/{id}")]
     Task<ApiResponse<UserProfileResponse>> GetUserProfileAsync(
         Guid id, CancellationToken cancellationToken = default);

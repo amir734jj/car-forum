@@ -15,7 +15,9 @@ internal sealed class JwtTokenService(
     public const string SecurityStampClaimType = IJwtTokenService.SecurityStampClaimType;
 
     public async Task<string> CreateTokenAsync(
-        ApplicationUser user, CancellationToken cancellationToken)
+        ApplicationUser user, CancellationToken cancellationToken,
+        Guid? viewAsAdminId = null,
+        string? viewAsAdminSecurityStamp = null)
     {
         var secret = configuration["Jwt:Key"]
             ?? throw new InvalidOperationException("Jwt:Key is required.");
@@ -33,6 +35,17 @@ internal sealed class JwtTokenService(
             new(SecurityStampClaimType, user.SecurityStamp ?? "")
         };
         claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
+        if (viewAsAdminId is not null)
+        {
+            claims.Add(new Claim(IJwtTokenService.ViewAsAdminClaimType,
+                viewAsAdminId.Value.ToString()));
+            if (!string.IsNullOrWhiteSpace(viewAsAdminSecurityStamp))
+            {
+                claims.Add(new Claim(
+                    IJwtTokenService.ViewAsAdminSecurityStampClaimType,
+                    viewAsAdminSecurityStamp));
+            }
+        }
 
         var token = new JwtSecurityToken(
             issuer,

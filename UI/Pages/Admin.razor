@@ -2,6 +2,7 @@
 @inject ForumApiClient Api
 @inject ForumAppState State
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 
 <PageTitle>Administration</PageTitle>
 <SeoHead Title="Administration | Car Forum"
@@ -92,6 +93,11 @@ else
                                                       Enabled="@(_updatingUserId is null)"
                                                       OnClick="() => ToggleRoleAsync(user)" />
                                         }
+                                        <HxButton Text="View as"
+                                                  Outline="true" Color="ThemeColor.Primary"
+                                                  Size="ButtonSize.Small"
+                                                  Enabled="@(_updatingUserId is null && !user.IsDisabled)"
+                                                  OnClick="() => ViewAsAsync(user)" />
                                         <HxButton Text="@(user.IsDisabled ? "Enable" : "Disable")"
                                                   Outline="true"
                                                   Color="@(user.IsDisabled ? ThemeColor.Success : ThemeColor.Danger)"
@@ -225,6 +231,30 @@ else
             await LoadAsync();
             _message = "User role updated.";
             _success = true;
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+            _success = false;
+        }
+        finally
+        {
+            _updatingUserId = null;
+        }
+    }
+
+    private async Task ViewAsAsync(AdminUserResponse user)
+    {
+        if (_updatingUserId is not null || user.Id == State.CurrentUser?.Id)
+        {
+            return;
+        }
+
+        _updatingUserId = user.Id;
+        try
+        {
+            await State.ViewAsAsync(user.Id);
+            Navigation.NavigateTo("/");
         }
         catch (Exception ex)
         {

@@ -106,6 +106,33 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                         user.SecurityStamp ?? "", tokenSecurityStamp, StringComparison.Ordinal))
                 {
                     context.Fail("The account is disabled or the access token is no longer valid.");
+                    return;
+                }
+
+                var viewAsAdminId = principal?
+                    .FindFirstValue(IJwtTokenService.ViewAsAdminClaimType);
+                if (viewAsAdminId is not null)
+                {
+                    var viewAsAdminSecurityStamp = principal?
+                        .FindFirstValue(IJwtTokenService.ViewAsAdminSecurityStampClaimType);
+                    if (!Guid.TryParse(viewAsAdminId, out var adminId)
+                        || string.IsNullOrWhiteSpace(viewAsAdminSecurityStamp))
+                    {
+                        context.Fail("The view-as session is no longer valid.");
+                        return;
+                    }
+
+                    var admin = await userManager.FindByIdAsync(adminId.ToString());
+                    if (admin is null || admin.IsDisabled
+                        || !await userManager.IsInRoleAsync(admin, RoleNames.Admin)
+                        || !string.Equals(
+                            admin.SecurityStamp,
+                            viewAsAdminSecurityStamp,
+                            StringComparison.Ordinal))
+                    {
+                        context.Fail("The original administrator session is no longer valid.");
+                        return;
+                    }
                 }
             }
         };
