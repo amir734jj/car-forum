@@ -4,7 +4,7 @@
     let preference = "system";
 
     try {
-        const saved = window.sessionStorage.getItem("car-forum-color-mode");
+        const saved = window.localStorage.getItem("car-forum-color-mode");
         if (saved !== null) {
             if (!preferences.includes(saved)) {
                 throw new Error("The saved appearance preference is invalid.");

@@ -1,8 +1,8 @@
-using Blazored.SessionStorage;
+using Blazored.LocalStorage;
 
 namespace UI.Services;
 
-internal sealed class AccessTokenStore(ISessionStorageService storage)
+internal sealed class AccessTokenStore(ILocalStorageService storage)
 {
     private const string Key = "car-forum-access-token";
     private string? _token;

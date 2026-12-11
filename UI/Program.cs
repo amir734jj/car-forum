@@ -7,7 +7,7 @@ using Havit.Blazor.Components.Web.Bootstrap;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Refit;
-using Blazored.SessionStorage;
+using Blazored.LocalStorage;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
@@ -22,7 +22,7 @@ var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
 var refitSettings = new RefitSettings(
     new SystemTextJsonContentSerializer(jsonOptions));
 builder.Services.AddScoped<AccessTokenStore>();
-builder.Services.AddBlazoredSessionStorage();
+builder.Services.AddBlazoredLocalStorage();
 builder.Services.AddTransient<BearerTokenHandler>();
 builder.Services.AddRefitGeneratedClient<IForumApi>(refitSettings)
     .ConfigureHttpClient(client => client.BaseAddress = new Uri(apiBaseUrl))
