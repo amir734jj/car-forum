@@ -63,10 +63,11 @@ public sealed class DatabaseContext(
     private void LogQuery(IBuiltQuery query, string? name)
     {
         logger.LogInformation(
-            "Executing SQL [{OperationName}]:{NewLine}{Sql}",
+            "Executing SQL [{OperationName}]:{NewLine1}{Sql}{NewLine2}",
             name ?? _transactionName ?? "unnamed",
             Environment.NewLine,
-            query.ToString(formatted: true, inlineParameters: false));
+            query.ToString(formatted: true, inlineParameters: false),
+            Environment.NewLine);
     }
 
     public async Task<T> ExecuteInTransactionAsync<T>(
