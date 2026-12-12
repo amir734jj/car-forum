@@ -8,6 +8,8 @@ RUN dotnet workload install wasm-tools
 
 RUN dotnet publish UI/UI.csproj \
     -c Release \
+    -p:DebugSymbols=false \
+    -p:DebugType=None \
     -o /out/client
 
 RUN dotnet publish Api/Api.csproj \
@@ -15,6 +17,9 @@ RUN dotnet publish Api/Api.csproj \
     -r linux-musl-x64 \
     --self-contained true \
     -p:PublishAot=true \
+    -p:DebugSymbols=false \
+    -p:DebugType=None \
+    -p:StripSymbols=true \
     -o /out/api
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-alpine-extra AS final

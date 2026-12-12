@@ -1,5 +1,8 @@
 **/bin
 **/obj
+**/*.pdb
+**/*.dbg
+**/*.dSYM
 .git
 .vs
 .idea
