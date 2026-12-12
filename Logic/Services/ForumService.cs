@@ -88,8 +88,7 @@ internal sealed class ForumService(
             .Value(row => row.Title, request.Title.Trim())
             .Value(row => row.Body, request.Body.Trim())
             .Value(row => row.PhotoUrl,
-                $"/api/car-photos?make={Uri.EscapeDataString(request.Make.Trim())}" +
-                $"&model={Uri.EscapeDataString(request.Model.Trim())}&year={request.Year}")
+                AppUrls.VehiclePhoto(request.Make.Trim(), request.Model.Trim(), request.Year))
             .Value(row => row.AuthorId, userId)
             .Value(row => row.CreatedAt, DateTimeOffset.UtcNow));
 

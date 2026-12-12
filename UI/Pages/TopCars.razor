@@ -80,6 +80,5 @@ else
     }
 
     private static string GetVehicleDiscussionsUrl(TopGarageCarResponse car) =>
-        $"/?make={Uri.EscapeDataString(car.Make)}" +
-        $"&model={Uri.EscapeDataString(car.Model)}&year={car.Year}";
+        AppUrls.VehicleDiscussions(car.Make, car.Model, car.Year);
 }

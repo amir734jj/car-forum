@@ -84,7 +84,7 @@ internal static class UserEndpoints
 
             using var request = new HttpRequestMessage(
                 HttpMethod.Get,
-                $"https://gravatar.com/avatar/{gravatarHash}?d=identicon&s=256");
+                AppUrls.Gravatar(gravatarHash));
             request.Headers.Accept.ParseAdd(
                 $"{ImageMediaTypes.Png},{ImageMediaTypes.Jpeg}," +
                 $"{ImageMediaTypes.Webp},{ImageMediaTypes.Svg}");

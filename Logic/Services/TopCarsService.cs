@@ -75,8 +75,7 @@ internal sealed class TopCarsService(
                 car.Model,
                 car.Year,
                 car.PhotoUrl
-                    ?? $"/api/car-photos?make={Uri.EscapeDataString(car.Make)}" +
-                       $"&model={Uri.EscapeDataString(car.Model)}&year={car.Year}",
+                    ?? AppUrls.VehiclePhoto(car.Make, car.Model, car.Year),
                 car.OwnerCount,
                 car.DiscussionCount ?? 0,
                 car.PostLikeCount + car.CommentLikeCount))

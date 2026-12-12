@@ -112,8 +112,8 @@ internal sealed class UserProfileService(
             Make = request.Make.Trim(),
             Model = request.Model.Trim(),
             Year = request.Year,
-            PhotoUrl = $"/api/car-photos?make={Uri.EscapeDataString(request.Make.Trim())}" +
-                       $"&model={Uri.EscapeDataString(request.Model.Trim())}&year={request.Year}",
+            PhotoUrl = AppUrls.VehiclePhoto(
+                request.Make.Trim(), request.Model.Trim(), request.Year),
             CreatedAt = DateTimeOffset.UtcNow
         };
         var query = database.Build(builder => builder.CreateInsert<GarageCarRow>()
@@ -156,7 +156,7 @@ internal sealed class UserProfileService(
     {
         var version = Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(row.CustomPhotoObjectKey!)))[..12];
-        return $"/api/users/garage/{row.Id}/photo?v={version}";
+        return AppUrls.GaragePhoto(row.Id, version);
     }
 
 }

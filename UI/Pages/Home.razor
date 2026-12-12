@@ -314,11 +314,10 @@ else
     }
 
     private static string VehiclePhotoUrl(CarSearchResponse car) =>
-        $"/api/car-photos?make={Uri.EscapeDataString(car.Make)}&model={Uri.EscapeDataString(car.Model)}&year={car.Year}";
+        AppUrls.VehiclePhoto(car.Make, car.Model, car.Year);
 
     private static string GetVehicleDiscussionsUrl(PostResponse post) =>
-        $"/?make={Uri.EscapeDataString(post.Make)}" +
-        $"&model={Uri.EscapeDataString(post.Model)}&year={post.Year}";
+        AppUrls.VehicleDiscussions(post.Make, post.Model, post.Year);
 
     private static string CarLabel(CarSearchResponse car) =>
         CarLabel(car.Make, car.Model, car.Year);

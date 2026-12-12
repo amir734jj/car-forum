@@ -342,7 +342,8 @@ else
             await Api.UploadAvatarAsync(stream, args.File.Name, args.File.ContentType);
             if (_profile is not null)
             {
-                var avatarUrl = $"/api/users/{Id}/avatar?v={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var avatarUrl = AppUrls.UserAvatar(
+                    Id, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString());
                 _profile = _profile with
                 {
                     AvatarUrl = avatarUrl,
@@ -373,7 +374,8 @@ else
         try
         {
             await Api.DeleteAvatarAsync();
-            var avatarUrl = $"/api/users/{Id}/avatar?v={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+            var avatarUrl = AppUrls.UserAvatar(
+                Id, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString());
             if (_profile is not null)
             {
                 _profile = _profile with
@@ -494,6 +496,5 @@ else
     }
 
     private static string GetVehicleDiscussionsUrl(GarageCarResponse car) =>
-        $"/?make={Uri.EscapeDataString(car.Make)}" +
-        $"&model={Uri.EscapeDataString(car.Model)}&year={car.Year}";
+        AppUrls.VehicleDiscussions(car.Make, car.Model, car.Year);
 }

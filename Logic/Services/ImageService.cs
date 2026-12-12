@@ -342,7 +342,7 @@ internal sealed class ImageService(
     }
 
     private static string ImageUrl(string key) =>
-        $"/api/attachments?key={Uri.EscapeDataString(key)}";
+        AppUrls.Attachment(key);
 
     private static bool IsImageKey(string key)
     {
