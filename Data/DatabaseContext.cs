@@ -66,7 +66,7 @@ public sealed class DatabaseContext(
             "Executing SQL [{OperationName}]:{NewLine}{Sql}",
             name ?? _transactionName ?? "unnamed",
             Environment.NewLine,
-            query.ToString(formatted: false, inlineParameters: false));
+            query.ToString(formatted: true, inlineParameters: false));
     }
 
     public async Task<T> ExecuteInTransactionAsync<T>(
