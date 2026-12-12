@@ -6,15 +6,15 @@ namespace Data.Entities;
 [Table("global_config")]
 public sealed class GlobalConfigRow : IEntity
 {
-    [Dapper.UseColumnAttribute, Column("id")]
+    [UseColumnAttribute, Column("id")]
     public Guid Id { get; set; }
 
-    [Dapper.UseColumnAttribute, Column("key")]
+    [UseColumnAttribute, Column("key")]
     public string Key { get; set; } = "";
 
-    [Dapper.UseColumnAttribute, Column("value")]
+    [UseColumnAttribute, Column("value")]
     public string Value { get; set; } = "";
 
-    [Dapper.UseColumnAttribute, Column("updated_at")]
+    [UseColumnAttribute, Column("updated_at")]
     public DateTimeOffset UpdatedAt { get; set; }
 }

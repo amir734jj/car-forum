@@ -6,12 +6,12 @@ namespace Data.Entities;
 [Table("user_roles")]
 public sealed class UserRoleRow : IEntity
 {
-    [Column("id")]
+    [UseColumnAttribute, Column("id")]
     public Guid Id { get; set; }
 
-    [Column("user_id")]
+    [UseColumnAttribute, Column("user_id")]
     public Guid UserId { get; set; }
 
-    [Column("role_name")]
+    [UseColumnAttribute, Column("role_name")]
     public string RoleName { get; set; } = "";
 }

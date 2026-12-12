@@ -18,7 +18,7 @@ internal sealed class AdminService(
                 user => user.Email,
                 user => user.DisplayName,
                 user => user.IsDisabled)
-            .JoinSubquery<UserRoleRow, AdminRoleRow>(
+            .JoinSubquery<UserRoleRow, UserRoleRow>(
                 JoinType.Left,
                 roles => roles
                     .Select(
@@ -29,23 +29,22 @@ internal sealed class AdminService(
                         WhereOperator.Equal,
                         RoleNames.Admin),
                 (user, role) => role.UserId == user.Id)
-            .Select<AdminRoleRow>(role => role.RoleName)
+            .Select<UserRoleRow>(role => role.RoleName)
             .OrderBy(user => user.CreatedAt));
 
-        var users = (await database.ExecuteAsync(usersQuery, command => command.Connection.QueryAsync<AdminUserRow>(command.Sql, command.Parameters, command.Transaction), cancellationToken, name: "AdminService.GetUsersAsync")).ToList();
-        var result = new List<AdminUserResponse>(users.Count);
-        foreach (var user in users)
-        {
-            result.Add(new(
-                user.Id,
-                user.Email ?? "",
-                user.DisplayName,
-                string.Equals(
-                    user.RoleName,
-                    RoleNames.Admin,
-                    StringComparison.Ordinal),
-                user.IsDisabled));
-        }
+        var users = (await database.ExecuteAsync(
+            usersQuery,
+            command => command.Connection.QueryAsync<AdminUserRow>(
+                command.Sql,
+                command.Parameters,
+                command.Transaction), cancellationToken, name: "AdminService.GetUsersAsync")).ToList();
+
+        List<AdminUserResponse> result =
+        [
+            with(users.Count),
+            .. users.Select(user => new AdminUserResponse(user.Id, user.Email ?? "", user.DisplayName,
+                string.Equals(user.RoleName, RoleNames.Admin, StringComparison.Ordinal), user.IsDisabled))
+        ];
         return result;
     }
 

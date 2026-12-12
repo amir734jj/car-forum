@@ -6,12 +6,12 @@ namespace Data.Entities;
 [Table("migrations")]
 public sealed class MigrationRow : IEntity
 {
-    [Dapper.UseColumnAttribute, Column("id")]
+    [UseColumnAttribute, Column("id")]
     public Guid Id { get; set; }
 
-    [Dapper.UseColumnAttribute, Column("version")]
+    [UseColumnAttribute, Column("version")]
     public long Version { get; set; }
 
-    [Dapper.UseColumnAttribute, Column("applied_at")]
+    [UseColumnAttribute, Column("applied_at")]
     public DateTimeOffset AppliedAt { get; set; }
 }
