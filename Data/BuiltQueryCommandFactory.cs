@@ -34,8 +34,6 @@ public abstract class BuiltQueryCommandFactory<T> : CommandFactory<T>
         GetArguments(args).CancellationToken;
 
     private static BuiltQueryArguments GetArguments(T args) =>
-        args is BuiltQueryArguments arguments
-            ? arguments
-            : throw new ArgumentException("Expected built query arguments.", nameof(args));
+        args as BuiltQueryArguments ?? throw new ArgumentException("Expected built query arguments.", nameof(args));
 
 }
